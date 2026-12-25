@@ -557,6 +557,51 @@ body {
   opacity: 1;
 }
 
+.controls-hint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(12px, 2.5vw, 28px);
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  border: 1px solid rgba(220, 242, 238, 0.28);
+  color: #ccdfdc;
+  background: rgba(8, 32, 48, 0.78);
+  backdrop-filter: blur(6px);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.controls-hint span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+kbd {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid rgba(224, 244, 239, 0.38);
+  border-bottom-width: 2px;
+  color: #edf7ef;
+  background: rgba(55, 104, 113, 0.72);
+  font-family: "Courier New", monospace;
+  font-size: 8px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.mouse-hint b {
+  color: #e5efba;
+  font-size: 13px;
+}
+
 @media (max-width: 620px) {
   .brand {
     min-width: 130px;
@@ -599,5 +644,19 @@ body {
 
   .level-button span {
     margin-bottom: 4px;
+  }
+
+  .controls-hint {
+    max-width: calc(100% - 24px);
+    gap: 4px;
+  }
+
+  .controls-hint span {
+    font-size: 0;
+  }
+
+  .controls-hint kbd,
+  .controls-hint b {
+    font-size: 8px;
   }
 }

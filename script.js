@@ -17,6 +17,7 @@ const instructionsButton = document.getElementById("instructionsButton");
 const menuToggleSound = document.getElementById("menuToggleSound");
 const menuSoundButton = document.getElementById("menuSoundButton");
 const soundLabel = document.getElementById("soundLabel");
+const controlsHint = document.getElementById("controlsHint");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -40,6 +41,8 @@ let pointerY = 0.5;
 let sceneTime = 0;
 let draggingBead = null;
 let dragOffsetX = 0;
+let selectedRail = 0;
+let selectedSlot = 0;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -387,6 +390,13 @@ function drawAbacus() {
   const railGap = (boxH - 70) / (railValues.length - 1);
   railValues.forEach((value, railIndex) => {
     const y = top + 35 + railIndex * railGap;
+    if (gameStarted && !won && railIndex === selectedRail) {
+      ctx.strokeStyle = "rgba(218, 246, 237, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeRect(left + 54, y - 22, boxW - 80, 44);
+      ctx.setLineDash([]);
+    }
     px(left + 58, y - 4, boxW - 86, 8, "#6a8178");
     px(left + 58, y - 2, boxW - 86, 2, "#edf0d2");
 
@@ -529,6 +539,8 @@ function updateScore() {
 
 function initializeAbacusBeads() {
   beads = [];
+  selectedRail = 0;
+  selectedSlot = 0;
   railValues.forEach((value, railIndex) => {
     const count = railBeadCounts[railIndex];
     for (let slot = 0; slot < count; slot++) {
@@ -651,6 +663,7 @@ function openMenu() {
   restartButton.hidden = true;
   messageEl.classList.remove("visible");
   menuSoundButton.hidden = false;
+  controlsHint.hidden = true;
 }
 
 function startGame() {
@@ -661,6 +674,7 @@ function startGame() {
   hud.hidden = false;
   backButton.hidden = false;
   menuSoundButton.hidden = true;
+  controlsHint.hidden = false;
   resetGame();
   showMessage(`${selectedLevelName.toUpperCase()} — GOAL ${GOAL}`, 1500);
 }
@@ -724,6 +738,8 @@ canvas.addEventListener("pointerdown", (event) => {
   draggingBead.dragStartX = x;
   draggingBead.dragMoved = false;
   dragOffsetX = x - hit.x;
+  selectedRail = hit.rail;
+  selectedSlot = hit.slot;
   canvas.setPointerCapture(event.pointerId);
 });
 
@@ -778,6 +794,62 @@ function releaseBead(event) {
 
 canvas.addEventListener("pointerup", releaseBead);
 canvas.addEventListener("pointercancel", releaseBead);
+
+function moveSelectedBeadKeyboard(active) {
+  const candidates = beads.filter((bead) =>
+    bead.rail === selectedRail &&
+    bead.slot >= 0
+  );
+  const bead = candidates.find((item) => item.slot === selectedSlot) || candidates[0];
+  if (!bead) return;
+
+  bead.slot = findNearestFreeSlot(bead, active, getSlotPosition(bead, active, 0).x);
+  bead.active = active;
+  selectedSlot = bead.slot;
+  ripples.push({ x: bead.x, y: bead.y, age: 0 });
+  score = updateScore();
+  playTone(320 + score * 8);
+
+  const allBalanced = railValues.every((_, railIndex) =>
+    getRailSum(railIndex) === columnTargets[railIndex]
+  );
+  if (score === GOAL && allBalanced) {
+    won = true;
+    showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
+    restartButton.hidden = false;
+  } else if (score === GOAL) {
+    showMessage("TOTAL REACHED — BALANCE EACH COLUMN");
+  } else if (score > GOAL) {
+    showMessage(`TOTAL ${score} — MOVE BEADS BACK`);
+  }
+}
+
+window.addEventListener("keydown", (event) => {
+  if (!gameStarted || won) return;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) {
+    event.preventDefault();
+  }
+
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const direction = event.key === "ArrowLeft" ? -1 : 1;
+    selectedRail = (selectedRail + direction + railValues.length) % railValues.length;
+    selectedSlot = Math.min(
+      selectedSlot,
+      railBeadCounts[selectedRail] - 1
+    );
+    playTone(280);
+  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const direction = event.key === "ArrowUp" ? -1 : 1;
+    selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
+      railBeadCounts[selectedRail];
+    playTone(300);
+  } else if (event.key === " ") {
+    const bead = beads.find((item) =>
+      item.rail === selectedRail && item.slot === selectedSlot
+    );
+    if (bead) moveSelectedBeadKeyboard(!bead.active);
+  }
+});
 
 playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
