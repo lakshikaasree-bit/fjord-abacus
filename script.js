@@ -444,10 +444,55 @@ function getBeadTarget(bead) {
   const geometry = getAbacusGeometry();
   const railIndex = bead.rail;
   const y = geometry.top + 35 + railIndex * geometry.railGap;
+  const spacing = geometry.beadSize * 1.35;
   const x = bead.active
-    ? geometry.railRight - 28 - bead.slot * geometry.beadSize * 1.25
-    : geometry.railLeft + 28 + bead.slot * geometry.beadSize * 1.25;
+    ? geometry.railRight - 32 - bead.slot * spacing
+    : geometry.railLeft + 32 + bead.slot * spacing;
   return { x, y };
+}
+
+function getSlotPosition(bead, side, slot) {
+  const geometry = getAbacusGeometry();
+  const y = geometry.top + 35 + bead.rail * geometry.railGap;
+  const spacing = geometry.beadSize * 1.35;
+  const x = side
+    ? geometry.railRight - 32 - slot * spacing
+    : geometry.railLeft + 32 + slot * spacing;
+  return { x, y };
+}
+
+function isSlotOccupied(bead, side, slot) {
+  return beads.some((other) =>
+    other !== bead &&
+    other.rail === bead.rail &&
+    other.active === side &&
+    other.slot === slot
+  );
+}
+
+function findNearestFreeSlot(bead, side, x) {
+  const count = railBeadCounts[bead.rail];
+  let nearestSlot = 0;
+  let nearestDistance = Infinity;
+
+  for (let slot = 0; slot < count; slot++) {
+    if (isSlotOccupied(bead, side, slot)) continue;
+    const position = getSlotPosition(bead, side, slot);
+    const distance = Math.abs(position.x - x);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestSlot = slot;
+    }
+  }
+
+  if (nearestDistance === Infinity) return bead.slot;
+  return nearestSlot;
+}
+
+function updateScore() {
+  score = beads.reduce((total, bead) => total + (bead.active ? bead.value : 0), 0);
+  scoreEl.textContent = String(score).padStart(3, "0");
+  return score;
 }
 
 function initializeAbacusBeads() {
@@ -604,10 +649,23 @@ canvas.addEventListener("pointermove", (event) => {
   if (draggingBead) {
     const geometry = getAbacusGeometry();
     const x = event.clientX - rect.left;
-    draggingBead.x = Math.max(
-      geometry.railLeft + 20,
-      Math.min(geometry.railRight - 20, x - dragOffsetX)
+    const y = geometry.top + 35 + draggingBead.rail * geometry.railGap;
+    const clampedX = Math.max(
+      geometry.railLeft + draggingBead.r,
+      Math.min(geometry.railRight - draggingBead.r, x - dragOffsetX)
     );
+    const side = clampedX >= geometry.left + geometry.boxW * 0.5;
+    const previewSlot = findNearestFreeSlot(draggingBead, side, clampedX);
+    const preview = getSlotPosition(draggingBead, side, previewSlot);
+    draggingBead.previewActive = side;
+    draggingBead.previewSlot = previewSlot;
+    draggingBead.x += (preview.x - draggingBead.x) * 0.55;
+    draggingBead.y += (y - draggingBead.y) * 0.55;
+    const previewScore = beads.reduce((total, bead) => {
+      const isPreviewBead = bead === draggingBead;
+      return total + ((isPreviewBead ? side : bead.active) ? bead.value : 0);
+    }, 0);
+    scoreEl.textContent = String(previewScore).padStart(3, "0");
   }
 });
 
@@ -642,16 +700,27 @@ function releaseBead(event) {
   const x = event.clientX - rect.left;
   const geometry = getAbacusGeometry();
   const moved = Math.abs(x - draggingBead.dragStartX) > 7;
+  let side = draggingBead.previewActive;
+  let slot = draggingBead.previewSlot;
 
-  if (moved) {
-    draggingBead.active = x >= geometry.left + geometry.boxW * 0.5;
-  } else {
-    draggingBead.active = !draggingBead.active;
+  if (typeof side !== "boolean") {
+    side = moved
+      ? x >= geometry.left + geometry.boxW * 0.5
+      : !draggingBead.active;
   }
 
+  if (!moved) {
+    side = !draggingBead.active;
+  }
+
+  slot = findNearestFreeSlot(draggingBead, side, x);
+  draggingBead.active = side;
+  draggingBead.slot = slot;
+  draggingBead.previewActive = undefined;
+  draggingBead.previewSlot = undefined;
+
   ripples.push({ x: draggingBead.x, y: draggingBead.y, age: 0 });
-  score = beads.reduce((total, bead) => total + (bead.active ? bead.value : 0), 0);
-  scoreEl.textContent = String(score).padStart(3, "0");
+  score = updateScore();
   playTone(320 + score * 8);
 
   if (score === GOAL) {
