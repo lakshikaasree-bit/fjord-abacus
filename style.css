@@ -23,6 +23,10 @@ body {
   isolation: isolate;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 #game {
   display: block;
   width: 100%;
@@ -159,7 +163,373 @@ body {
 }
 
 .restart-button:hover,
-.sound-button:hover {
+.sound-button:hover,
+.back-button:hover,
+.menu-button:hover,
+.level-button:hover,
+.close-button:hover,
+.corner-sound:hover,
+.menu-sound:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+
+.back-button {
+  position: absolute;
+  left: clamp(16px, 4vw, 52px);
+  bottom: clamp(16px, 3vw, 36px);
+  z-index: 3;
+  height: 44px;
+  min-width: 96px;
+  border: 2px solid rgba(224, 246, 237, 0.38);
+  color: #edf8ee;
+  background: rgba(8, 32, 48, 0.88);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transition: 160ms ease;
+}
+
+.corner-sound {
+  position: absolute;
+  right: clamp(16px, 3vw, 36px);
+  top: clamp(16px, 3vw, 36px);
+  z-index: 4;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(210, 238, 237, 0.38);
+  color: #eaf6f4;
+  background: rgba(10, 43, 61, 0.72);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  transition: 160ms ease;
+}
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(194, 230, 230, 0.12), transparent 27%),
+    linear-gradient(145deg, rgba(5, 29, 47, 0.28), rgba(87, 133, 145, 0.04));
+}
+
+.menu-overlay::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 8%;
+  bottom: 8%;
+  border: 1px solid rgba(214, 239, 237, 0.08);
+  pointer-events: none;
+}
+
+.menu-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: min(520px, calc(100% - 36px));
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow: 0 3px 14px rgba(5, 28, 43, 0.42);
+}
+
+.menu-emblem {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
+  place-items: center;
+  border: 2px solid rgba(230, 246, 239, 0.72);
+  background: rgba(33, 91, 105, 0.72);
+  box-shadow:
+    inset 0 0 0 8px rgba(10, 56, 72, 0.72),
+    0 12px 35px rgba(6, 34, 48, 0.25);
+  transform: rotate(45deg);
+}
+
+.menu-emblem span {
+  color: #eff9e8;
+  font-size: 23px;
+  transform: rotate(-45deg);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #b9d7d4;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.38em;
+}
+
+.menu-content h1 {
+  margin: 0;
+  color: #f3f8ed;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(42px, 7vw, 82px);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 0.95;
+}
+
+.menu-content h1 strong {
+  display: block;
+  color: #cfebe7;
+  font-size: 0.58em;
+  letter-spacing: 0.38em;
+  text-indent: 0.38em;
+}
+
+.menu-subtitle {
+  margin: 13px 0 26px;
+  color: #c7dcda;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+
+.menu-actions {
+  display: grid;
+  width: min(330px, 100%);
+  gap: 9px;
+}
+
+.menu-button {
+  position: relative;
+  display: grid;
+  height: 54px;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  border: 1px solid rgba(220, 242, 238, 0.38);
+  color: #edf7ef;
+  background: rgba(11, 48, 65, 0.82);
+  box-shadow: 0 8px 22px rgba(5, 26, 38, 0.16);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  transition: 160ms ease;
+}
+
+.menu-button::after {
+  content: "";
+  width: 48px;
+}
+
+.menu-button.primary {
+  border-color: rgba(232, 248, 241, 0.62);
+  background: rgba(49, 107, 119, 0.92);
+}
+
+.button-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  margin-left: 9px;
+  place-items: center;
+  border: 1px solid rgba(223, 242, 238, 0.28);
+  font-size: 11px;
+}
+
+.menu-sound {
+  display: flex;
+  height: 34px;
+  margin-top: 18px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  color: #bbd7d4;
+  background: transparent;
+  cursor: pointer;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  transition: 160ms ease;
+}
+
+.sound-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #d7ece7;
+  border-radius: 50%;
+  background: #a9d5ca;
+  box-shadow: 0 0 8px rgba(204, 242, 234, 0.7);
+}
+
+.menu-sound.muted .sound-dot {
+  background: transparent;
+  box-shadow: none;
+}
+
+.dialog-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 29, 47, 0.58);
+  backdrop-filter: blur(10px);
+}
+
+.dialog-card {
+  position: relative;
+  width: min(620px, 100%);
+  padding: 38px;
+  border: 1px solid rgba(224, 244, 239, 0.42);
+  color: #edf7ef;
+  background: rgba(15, 53, 69, 0.96);
+  box-shadow: 0 24px 60px rgba(3, 20, 32, 0.38);
+  text-align: center;
+}
+
+.dialog-card h2 {
+  margin: 0 0 28px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px, 5vw, 38px);
+  letter-spacing: 0.08em;
+}
+
+.close-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(224, 244, 239, 0.28);
+  color: #edf7ef;
+  background: rgba(8, 37, 53, 0.82);
+  cursor: pointer;
+  font-size: 20px;
+  transition: 160ms ease;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.level-button {
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(215, 238, 234, 0.34);
+  color: #edf7ef;
+  background: rgba(50, 103, 115, 0.48);
+  cursor: pointer;
+  transition: 160ms ease;
+}
+
+.level-button.selected {
+  border-color: #e1f3ec;
+  background: rgba(91, 145, 151, 0.68);
+  box-shadow: inset 0 0 0 3px rgba(225, 243, 236, 0.12);
+}
+
+.level-button span {
+  margin-bottom: 12px;
+  color: #a9ceca;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+}
+
+.level-button strong {
+  min-height: 34px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.level-button small {
+  color: #b9d6d2;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.instructions-card {
+  width: min(540px, 100%);
+}
+
+.instructions-card ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+  list-style: none;
+  text-align: left;
+}
+
+.instructions-card li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: center;
+  min-height: 72px;
+  border: 1px solid rgba(215, 238, 234, 0.22);
+  background: rgba(49, 98, 110, 0.32);
+}
+
+.instructions-card li > span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin: auto;
+  place-items: center;
+  border: 1px solid rgba(220, 240, 236, 0.42);
+  border-radius: 50%;
+  color: #d8eeea;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.instructions-card p {
+  margin: 0;
+  color: #bcd4d1;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.instructions-card p strong {
+  color: #edf7ef;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+
+.menu-snow {
+  position: absolute;
+  inset: -100px 0 0;
+  z-index: 1;
+  opacity: 0.28;
+  background-image:
+    radial-gradient(circle, #edf8f4 0 1.2px, transparent 1.8px),
+    radial-gradient(circle, #edf8f4 0 1px, transparent 1.6px);
+  background-position: 0 0, 32px 42px;
+  background-size: 78px 78px, 96px 96px;
+  animation: snowfall 18s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes snowfall {
+  to { transform: translate3d(18px, 100px, 0); }
+}
+
+.back-button,
+.restart-button {
+  bottom: clamp(16px, 3vw, 36px);
+}
+
+.restart-button:hover,
+.back-button:hover {
   background: rgba(29, 79, 91, 0.95);
 }
 
@@ -204,5 +574,30 @@ body {
   .score-card,
   .goal-card {
     min-width: 72px;
+  }
+
+  .menu-content {
+    transform: scale(0.88);
+  }
+
+  .menu-emblem {
+    width: 58px;
+    height: 58px;
+  }
+
+  .dialog-card {
+    padding: 34px 18px 20px;
+  }
+
+  .level-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .level-button {
+    min-height: 82px;
+  }
+
+  .level-button span {
+    margin-bottom: 4px;
   }
 }

@@ -10,7 +10,7 @@
   <body>
     <main class="game-shell" aria-label="Fjord Abacus game">
       <canvas id="game" aria-label="A frozen fjord abacus game"></canvas>
-      <div class="hud" aria-live="polite">
+      <div class="hud" id="hud" aria-live="polite" hidden>
         <section class="brand">
           <span class="brand-mark" aria-hidden="true">◆</span>
           <div>
@@ -27,11 +27,82 @@
           <strong id="goal">24</strong>
         </section>
       </div>
-      <button id="soundButton" class="sound-button" type="button" aria-label="Toggle sound">
-        <span aria-hidden="true">♪</span>
+      <button id="menuSoundButton" class="corner-sound" type="button" aria-label="Turn sound off">
+        <span aria-hidden="true">SOUND ON</span>
       </button>
       <div id="message" class="message" role="status"></div>
       <button id="restartButton" class="restart-button" type="button" hidden>NEW VOYAGE</button>
+      <button id="backButton" class="back-button" type="button" hidden>MENU</button>
+
+      <section id="mainMenu" class="menu-overlay" aria-labelledby="gameTitle">
+        <div class="menu-snow" aria-hidden="true"></div>
+        <div class="menu-content">
+          <div class="menu-emblem" aria-hidden="true">
+            <span>◆</span>
+          </div>
+          <p class="eyebrow">NORTH PASSAGE</p>
+          <h1 id="gameTitle">FJORD <strong>ABACUS</strong></h1>
+          <p class="menu-subtitle">A frozen counting voyage</p>
+
+          <nav class="menu-actions" aria-label="Main menu">
+            <button id="playButton" class="menu-button primary" type="button">
+              <span class="button-icon" aria-hidden="true">▶</span>
+              <span>PLAY</span>
+            </button>
+            <button id="levelsButton" class="menu-button" type="button">
+              <span class="button-icon" aria-hidden="true">◫</span>
+              <span>LEVEL SELECTION</span>
+            </button>
+            <button id="instructionsButton" class="menu-button" type="button">
+              <span class="button-icon" aria-hidden="true">?</span>
+              <span>INSTRUCTIONS</span>
+            </button>
+          </nav>
+
+          <button id="menuToggleSound" class="menu-sound" type="button" aria-label="Turn sound off">
+            <span class="sound-dot" aria-hidden="true"></span>
+            <span id="soundLabel">SOUND ON</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="levelsPanel" class="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="levelsTitle" hidden>
+        <div class="dialog-card">
+          <button class="close-button" type="button" data-close="levelsPanel" aria-label="Close level selection">×</button>
+          <p class="eyebrow">CHOOSE YOUR VOYAGE</p>
+          <h2 id="levelsTitle">LEVEL SELECTION</h2>
+          <div class="level-grid">
+            <button class="level-button" type="button" data-level="8" data-name="Still Fjord">
+              <span>01</span>
+              <strong>STILL FJORD</strong>
+              <small>GOAL 8</small>
+            </button>
+            <button class="level-button" type="button" data-level="24" data-name="North Passage">
+              <span>02</span>
+              <strong>NORTH PASSAGE</strong>
+              <small>GOAL 24</small>
+            </button>
+            <button class="level-button" type="button" data-level="40" data-name="White Horizon">
+              <span>03</span>
+              <strong>WHITE HORIZON</strong>
+              <small>GOAL 40</small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="instructionsPanel" class="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="instructionsTitle" hidden>
+        <div class="dialog-card instructions-card">
+          <button class="close-button" type="button" data-close="instructionsPanel" aria-label="Close instructions">×</button>
+          <p class="eyebrow">CAPTAIN'S GUIDE</p>
+          <h2 id="instructionsTitle">HOW TO PLAY</h2>
+          <ol>
+            <li><span>1</span><p><strong>Choose a level</strong><br />Set your counting goal before departure.</p></li>
+            <li><span>2</span><p><strong>Touch the abacus</strong><br />Select the frozen beads to count.</p></li>
+            <li><span>3</span><p><strong>Reach the goal</strong><br />Complete the voyage at the target score.</p></li>
+          </ol>
+        </div>
+      </section>
     </main>
     <script src="script.js"></script>
   </body>

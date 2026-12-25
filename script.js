@@ -6,9 +6,18 @@ const scoreEl = document.getElementById("score");
 const goalEl = document.getElementById("goal");
 const messageEl = document.getElementById("message");
 const restartButton = document.getElementById("restartButton");
-const soundButton = document.getElementById("soundButton");
+const backButton = document.getElementById("backButton");
+const hud = document.getElementById("hud");
+const mainMenu = document.getElementById("mainMenu");
+const levelsPanel = document.getElementById("levelsPanel");
+const instructionsPanel = document.getElementById("instructionsPanel");
+const playButton = document.getElementById("playButton");
+const levelsButton = document.getElementById("levelsButton");
+const instructionsButton = document.getElementById("instructionsButton");
+const menuToggleSound = document.getElementById("menuToggleSound");
+const menuSoundButton = document.getElementById("menuSoundButton");
+const soundLabel = document.getElementById("soundLabel");
 
-const GOAL = 24;
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
 let width = 0;
@@ -17,6 +26,9 @@ let dpr = 1;
 let score = 0;
 let won = false;
 let soundOn = true;
+let GOAL = 24;
+let selectedLevelName = "North Passage";
+let gameStarted = false;
 let messageTimer = 0;
 let lastTime = 0;
 let snow = [];
@@ -356,8 +368,40 @@ function resetGame() {
   showMessage("COUNT THE NORTHERN BEADS");
 }
 
+function openMenu() {
+  gameStarted = false;
+  mainMenu.hidden = false;
+  hud.hidden = true;
+  backButton.hidden = true;
+  restartButton.hidden = true;
+  messageEl.classList.remove("visible");
+  menuSoundButton.hidden = false;
+}
+
+function startGame() {
+  gameStarted = true;
+  mainMenu.hidden = true;
+  levelsPanel.hidden = true;
+  instructionsPanel.hidden = true;
+  hud.hidden = false;
+  backButton.hidden = false;
+  menuSoundButton.hidden = true;
+  resetGame();
+  showMessage(`${selectedLevelName.toUpperCase()} — GOAL ${GOAL}`, 1500);
+}
+
+function setSound(enabled) {
+  soundOn = enabled;
+  soundLabel.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+  menuToggleSound.classList.toggle("muted", !soundOn);
+  menuToggleSound.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
+  menuSoundButton.querySelector("span").textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+  menuSoundButton.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
+  if (soundOn) playTone(440);
+}
+
 canvas.addEventListener("pointerdown", (event) => {
-  if (won) return;
+  if (!gameStarted || won) return;
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
@@ -403,16 +447,49 @@ canvas.addEventListener("pointerdown", (event) => {
   }
 });
 
-soundButton.addEventListener("click", () => {
-  soundOn = !soundOn;
-  soundButton.querySelector("span").textContent = soundOn ? "♪" : "×";
-  soundButton.setAttribute("aria-label", soundOn ? "Mute sound" : "Enable sound");
-  if (soundOn) playTone(440);
+playButton.addEventListener("click", startGame);
+backButton.addEventListener("click", openMenu);
+restartButton.addEventListener("click", startGame);
+
+levelsButton.addEventListener("click", () => {
+  levelsPanel.hidden = false;
+  playTone(360);
 });
 
-restartButton.addEventListener("click", resetGame);
+instructionsButton.addEventListener("click", () => {
+  instructionsPanel.hidden = false;
+  playTone(360);
+});
+
+document.querySelectorAll("[data-close]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.getElementById(button.dataset.close).hidden = true;
+  });
+});
+
+document.querySelectorAll(".level-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".level-button").forEach((item) => item.classList.remove("selected"));
+    button.classList.add("selected");
+    GOAL = Number(button.dataset.level);
+    selectedLevelName = button.dataset.name;
+    playTone(420);
+    levelsPanel.hidden = true;
+  });
+});
+
+menuToggleSound.addEventListener("click", () => setSound(!soundOn));
+menuSoundButton.addEventListener("click", () => setSound(!soundOn));
+
+document.querySelectorAll(".dialog-panel").forEach((panel) => {
+  panel.addEventListener("pointerdown", (event) => {
+    if (event.target === panel) panel.hidden = true;
+  });
+});
+
 window.addEventListener("resize", resize);
 
 resize();
-resetGame();
+openMenu();
+document.querySelector('[data-level="24"]').classList.add("selected");
 requestAnimationFrame(frame);
