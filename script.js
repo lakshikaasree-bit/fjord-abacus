@@ -1160,7 +1160,6 @@ function resetGame() {
   pauseIcon.textContent = "Ⅱ";
   pauseButton.setAttribute("aria-label", "Pause game");
   draggingBead = null;
-  ripples = [];
   setColumnTargets();
   initializeAbacusBeads();
   updateLaneProgress();
@@ -1198,7 +1197,6 @@ function openMenu() {
   columnSummary.hidden = true;
   pausePanel.hidden = true;
   gameOverPanel.hidden = true;
-  levelComplete.hidden = true;
   levelComplete.hidden = true;
 }
 
