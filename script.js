@@ -42,6 +42,13 @@ const laneAButton = document.getElementById("laneAButton");
 const laneBButton = document.getElementById("laneBButton");
 const laneASum = document.getElementById("laneASum");
 const laneBSum = document.getElementById("laneBSum");
+const pausePanel = document.getElementById("pausePanel");
+const resumeButton = document.getElementById("resumeButton");
+const pauseRestartButton = document.getElementById("pauseRestartButton");
+const pauseMenuButton = document.getElementById("pauseMenuButton");
+const gameOverPanel = document.getElementById("gameOverPanel");
+const gameOverRestartButton = document.getElementById("gameOverRestartButton");
+const gameOverMenuButton = document.getElementById("gameOverMenuButton");
 const currentLevel = document.getElementById("currentLevel");
 const columnSummary = document.getElementById("columnSummary");
 const columnSummaryRows = document.getElementById("columnSummaryRows");
@@ -631,6 +638,11 @@ function showLevelComplete() {
   completeTime.textContent = formatTime(elapsed);
   completeScore.textContent = String(score).padStart(3, "0");
   nextLevelButton.textContent = GOAL === 40 ? "MENU" : "NEXT LEVEL";
+  if (GOAL === 24) {
+    document.querySelector(".complete-subtitle").textContent = "Dual lanes balanced";
+  } else if (GOAL === 8) {
+    document.querySelector(".complete-subtitle").textContent = "All columns balanced";
+  }
   levelComplete.hidden = false;
   playSound("complete");
 }
@@ -1130,6 +1142,8 @@ function resetGame() {
   remainingTime = getLevelTimeLimit();
   updateTimerDisplay();
   levelComplete.hidden = true;
+  pausePanel.hidden = true;
+  gameOverPanel.hidden = true;
   pauseIcon.textContent = "Ⅱ";
   pauseButton.setAttribute("aria-label", "Pause game");
   draggingBead = null;
@@ -1169,6 +1183,9 @@ function openMenu() {
   pauseButton.hidden = true;
   laneProgress.hidden = true;
   columnSummary.hidden = true;
+  pausePanel.hidden = true;
+  gameOverPanel.hidden = true;
+  levelComplete.hidden = true;
   levelComplete.hidden = true;
 }
 

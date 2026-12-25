@@ -86,6 +86,32 @@
       <button id="restartButton" class="restart-button" type="button" hidden>NEW VOYAGE</button>
       <button id="backButton" class="back-button" type="button" hidden>MENU</button>
 
+      <section id="pausePanel" class="state-overlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+        <div class="state-card">
+          <p class="eyebrow">VOYAGE ON HOLD</p>
+          <h2 id="pauseTitle">PAUSED</h2>
+          <p class="state-subtitle">The timer and bead movement are stopped.</p>
+          <div class="state-actions">
+            <button id="resumeButton" class="state-button" type="button">RESUME</button>
+            <button id="pauseRestartButton" class="state-button secondary" type="button">RESTART</button>
+            <button id="pauseMenuButton" class="state-button secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="gameOverPanel" class="state-overlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
+        <div class="state-card game-over-card">
+          <div class="state-emblem" aria-hidden="true">×</div>
+          <p class="eyebrow">TIME EXPIRED</p>
+          <h2 id="gameOverTitle">GAME OVER</h2>
+          <p class="state-subtitle">The fjord could not be balanced in time.</p>
+          <div class="state-actions">
+            <button id="gameOverRestartButton" class="state-button" type="button">RESTART</button>
+            <button id="gameOverMenuButton" class="state-button secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
       <section id="levelComplete" class="completion-overlay" role="dialog" aria-modal="true" aria-labelledby="completeTitle" hidden>
         <div class="completion-card">
           <div class="complete-emblem" aria-hidden="true">◆</div>

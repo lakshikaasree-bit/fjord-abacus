@@ -503,6 +503,80 @@ body {
   background: transparent;
 }
 
+.state-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 29, 47, 0.68);
+  backdrop-filter: blur(10px);
+}
+
+.state-card {
+  width: min(430px, 100%);
+  padding: 34px 38px;
+  border: 1px solid rgba(224, 244, 239, 0.48);
+  color: #edf7ef;
+  background: rgba(12, 50, 65, 0.97);
+  box-shadow: 0 28px 70px rgba(3, 20, 32, 0.44);
+  text-align: center;
+}
+
+.state-card h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 38px;
+  letter-spacing: 0.08em;
+}
+
+.state-subtitle {
+  margin: 10px 0 24px;
+  color: #c1d8d4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.state-emblem {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border: 2px solid rgba(224, 155, 140, 0.72);
+  color: #efb1a5;
+  background: rgba(105, 62, 61, 0.72);
+  font-size: 28px;
+  transform: rotate(45deg);
+}
+
+.state-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.state-actions .state-button:first-child:nth-last-child(1) {
+  grid-column: 1 / -1;
+}
+
+.state-button {
+  height: 46px;
+  border: 1px solid rgba(224, 244, 239, 0.48);
+  color: #edf7ef;
+  background: rgba(61, 119, 126, 0.92);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.state-button.secondary {
+  background: transparent;
+}
+
 .score-card span,
 .goal-card span {
   color: #91bbb2;
