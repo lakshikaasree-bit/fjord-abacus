@@ -699,11 +699,11 @@ function getBeadTarget(bead) {
 
 function getSlotPosition(bead, side, slot) {
   const geometry = getAbacusGeometry();
+  const spacing = geometry.beadSize * 1.35;
   if (GOAL === 24) {
     const lane = bead.lane || 0;
     const laneRailGap = (geometry.boxH / 2 - 38) / 2;
     const y = geometry.top + 32 + lane * geometry.boxH / 2 + bead.rail * laneRailGap;
-    const spacing = geometry.beadSize * 1.35;
     const x = side
       ? geometry.railRight - 32 - slot * spacing
       : geometry.railLeft + 32 + slot * spacing;
@@ -768,7 +768,6 @@ function getSlotPosition(bead, side, slot) {
     });
   }
   const y = geometry.top + 35 + bead.rail * geometry.railGap;
-  const spacing = geometry.beadSize * 1.35;
   const x = side
     ? geometry.railRight - 32 - slot * spacing
     : geometry.railLeft + 32 + slot * spacing;
