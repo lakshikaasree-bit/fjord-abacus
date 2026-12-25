@@ -34,6 +34,9 @@ let lastTime = 0;
 let snow = [];
 let beads = [];
 let ripples = [];
+let pointerX = 0.5;
+let pointerY = 0.5;
+let sceneTime = 0;
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -108,31 +111,157 @@ function drawMountain(x, base, peak, color, shadow) {
   ctx.fill();
 }
 
-function drawFjord() {
-  const horizon = height * 0.54;
-  drawSky();
-  drawMountain(width * 0.08, horizon, height * 0.14, "#274858", "#1b3b4a");
-  drawMountain(width * 0.30, horizon, height * 0.20, "#315967", "#244753");
-  drawMountain(width * 0.66, horizon, height * 0.12, "#2c5363", "#1f4553");
-  drawMountain(width * 0.92, horizon, height * 0.20, "#355b67", "#294c57");
-
+function drawIceWater(horizon, time) {
   const ice = ctx.createLinearGradient(0, horizon, 0, height);
-  ice.addColorStop(0, "#779aa0");
-  ice.addColorStop(0.28, "#547c88");
+  ice.addColorStop(0, "#94b6b9");
+  ice.addColorStop(0.35, "#557f8d");
   ice.addColorStop(1, "#173c50");
   ctx.fillStyle = ice;
   ctx.fillRect(0, horizon, width, height - horizon);
 
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = "#d0dfd4";
-  for (let i = 0; i < 18; i++) {
-    const y = horizon + 28 + i * i * 1.1;
-    const x = (i * 97) % width;
-    ctx.fillRect(x, y, 30 + (i % 4) * 18, 2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, horizon, width, height - horizon);
+  ctx.clip();
+
+  ctx.globalAlpha = 0.34;
+  ctx.fillStyle = "#dcebe5";
+  for (let i = 0; i < 24; i++) {
+    const drift = ((time * (3 + (i % 3))) % (width + 180)) - 180;
+    const y = horizon + 18 + i * ((height - horizon) / 24) + (i % 3) * 7;
+    const x = (i * 137 + drift) % (width + 180) - 90;
+    ctx.fillRect(x, y, 30 + (i % 5) * 16, i % 4 === 0 ? 3 : 2);
+  }
+  ctx.globalAlpha = 0.16;
+  ctx.strokeStyle = "#eaf7ef";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 9; i++) {
+    const y = horizon + 35 + i * 42;
+    ctx.beginPath();
+    for (let x = -40; x < width + 40; x += 24) {
+      const yy = y + Math.sin(x * 0.012 + i + time * 0.0004) * 3;
+      if (x === -40) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = "#dceee8";
+  for (let i = 0; i < 16; i++) {
+    const x = (i * 173 + 55) % width;
+    const y = horizon + 50 + (i * 47) % Math.max(60, height - horizon - 80);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 26, y + 3);
+    ctx.lineTo(x + 18, y + 9);
+    ctx.lineTo(x - 9, y + 6);
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+function drawIcyPlatforms(time) {
+  const baseY = height * 0.69;
+  const parallax = (pointerX - 0.5) * 18;
+
+  ctx.save();
+  ctx.translate(parallax * 0.45, 0);
+  const platforms = [
+    { x: -width * 0.03, w: width * 0.19, y: baseY + 22, h: 58 },
+    { x: width * 0.13, w: width * 0.12, y: baseY + 62, h: 34 },
+    { x: width * 0.76, w: width * 0.15, y: baseY + 18, h: 54 },
+    { x: width * 0.91, w: width * 0.14, y: baseY + 70, h: 38 }
+  ];
+
+  platforms.forEach((platform, index) => {
+    ctx.fillStyle = index % 2 ? "#87aaa9" : "#aec5bd";
+    ctx.beginPath();
+    ctx.moveTo(platform.x, platform.y);
+    ctx.lineTo(platform.x + platform.w * 0.16, platform.y - 14);
+    ctx.lineTo(platform.x + platform.w * 0.82, platform.y - 10);
+    ctx.lineTo(platform.x + platform.w, platform.y + 8);
+    ctx.lineTo(platform.x + platform.w * 0.92, platform.y + platform.h);
+    ctx.lineTo(platform.x + platform.w * 0.12, platform.y + platform.h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(224, 241, 232, 0.58)";
+    ctx.beginPath();
+    ctx.moveTo(platform.x + platform.w * 0.16, platform.y - 14);
+    ctx.lineTo(platform.x + platform.w * 0.82, platform.y - 10);
+    ctx.lineTo(platform.x + platform.w * 0.68, platform.y - 2);
+    ctx.lineTo(platform.x + platform.w * 0.24, platform.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#6f9598";
+    ctx.fillRect(
+      platform.x + platform.w * 0.18,
+      platform.y + platform.h * 0.45,
+      platform.w * 0.52,
+      3
+    );
+  });
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(parallax * 0.7, 0);
+  const pulse = 0.5 + Math.sin(time * 0.001) * 0.5;
+  ctx.fillStyle = `rgba(214, 239, 231, ${0.32 + pulse * 0.12})`;
+  for (let i = 0; i < 5; i++) {
+    const x = (i * 261 + 120) % width;
+    ctx.fillRect(x, baseY + 102 + (i % 2) * 28, 18 + i * 4, 3);
+  }
+  ctx.restore();
+}
+
+function drawWoodenStations() {
+  const stationY = height * 0.69;
+  const parallax = (pointerX - 0.5) * 10;
+
+  ctx.save();
+  ctx.translate(parallax, 0);
+  const stations = [
+    { x: width * 0.08, scale: 0.8 },
+    { x: width * 0.90, scale: 0.72 }
+  ];
+  stations.forEach((station) => {
+    const s = station.scale;
+    ctx.fillStyle = "rgba(18, 49, 58, 0.42)";
+    ctx.fillRect(station.x - 28 * s, stationY + 56 * s, 72 * s, 8 * s);
+    ctx.fillStyle = "#5d4935";
+    ctx.fillRect(station.x - 34 * s, stationY + 5 * s, 68 * s, 7 * s);
+    ctx.fillRect(station.x - 26 * s, stationY + 12 * s, 52 * s, 42 * s);
+    ctx.fillStyle = "#8a704c";
+    ctx.fillRect(station.x - 20 * s, stationY + 18 * s, 40 * s, 28 * s);
+    ctx.fillStyle = "#3e5f61";
+    ctx.fillRect(station.x - 15 * s, stationY + 24 * s, 30 * s, 4 * s);
+    ctx.fillRect(station.x - 15 * s, stationY + 34 * s, 30 * s, 4 * s);
+  });
+  ctx.restore();
+}
+
+function drawFjord() {
+  const horizon = height * 0.54;
+  drawSky();
+  const farShift = (pointerX - 0.5) * 8;
+  ctx.save();
+  ctx.translate(farShift, (pointerY - 0.5) * 3);
+  drawMountain(width * 0.08, horizon, height * 0.14, "#274858", "#1b3b4a");
+  drawMountain(width * 0.30, horizon, height * 0.20, "#315967", "#244753");
+  drawMountain(width * 0.66, horizon, height * 0.12, "#2c5363", "#1f4553");
+  drawMountain(width * 0.92, horizon, height * 0.20, "#355b67", "#294c57");
+  ctx.restore();
+
+  drawIceWater(horizon, sceneTime);
 
   const shoreY = height * 0.63;
+  const nearShift = (pointerX - 0.5) * 26;
+  ctx.save();
+  ctx.translate(nearShift * 0.7, (pointerY - 0.5) * 2);
   ctx.fillStyle = "#163746";
   ctx.beginPath();
   ctx.moveTo(0, shoreY);
@@ -174,13 +303,18 @@ function drawFjord() {
   ctx.lineTo(0, shoreY + 8);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
+  drawIcyPlatforms(sceneTime);
+  drawWoodenStations();
   drawPines();
 }
 
 function drawPines() {
   const baseY = height * 0.68;
   const pineCount = Math.max(5, Math.floor(width / 170));
+  ctx.save();
+  ctx.translate((pointerX - 0.5) * 14, 0);
   for (let i = 0; i < pineCount; i++) {
     const x = 20 + i * (width / pineCount) + (i % 2) * 28;
     const s = 0.75 + (i % 3) * 0.18;
@@ -199,16 +333,33 @@ function drawPines() {
       ctx.fill();
     }
   }
+  ctx.restore();
 }
 
 function drawAbacus() {
-  const scale = Math.min(width / 920, height / 720);
   const boxW = Math.max(300, Math.min(620, width * 0.68));
   const boxH = Math.max(180, Math.min(300, height * 0.36));
   const cx = width * 0.5;
   const cy = height * (height < 600 ? 0.71 : 0.73);
   const left = cx - boxW / 2;
   const top = cy - boxH / 2;
+
+  ctx.save();
+  ctx.shadowColor = "rgba(5, 27, 35, 0.34)";
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = "#5d4934";
+  ctx.fillRect(left - 42, top + boxH - 5, boxW + 84, 70);
+  ctx.fillStyle = "#80684a";
+  ctx.fillRect(left - 42, top + boxH - 9, boxW + 84, 12);
+  ctx.fillStyle = "#9b8059";
+  ctx.fillRect(left - 34, top + boxH + 7, boxW + 68, 5);
+  ctx.fillStyle = "#493a2d";
+  for (let i = 0; i < 12; i++) {
+    const x = left - 32 + i * ((boxW + 64) / 11);
+    ctx.fillRect(x, top + boxH + 15, 3, 42);
+  }
+  ctx.restore();
 
   ctx.save();
   ctx.shadowColor = "rgba(3, 20, 31, 0.38)";
@@ -321,6 +472,7 @@ function updateBeadPositions() {
 function frame(time) {
   const dt = Math.min((time - lastTime) / 1000 || 0, 0.033);
   lastTime = time;
+  sceneTime = time;
   ctx.clearRect(0, 0, width, height);
   drawFjord();
   drawAbacus();
@@ -400,6 +552,12 @@ function setSound(enabled) {
   if (soundOn) playTone(440);
 }
 
+canvas.addEventListener("pointermove", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  pointerX = (event.clientX - rect.left) / rect.width;
+  pointerY = (event.clientY - rect.top) / rect.height;
+});
+
 canvas.addEventListener("pointerdown", (event) => {
   if (!gameStarted || won) return;
   const rect = canvas.getBoundingClientRect();
@@ -440,7 +598,7 @@ canvas.addEventListener("pointerdown", (event) => {
 
   if (score === GOAL) {
     won = true;
-    showMessage("VOYAGE COMPLETE — TOTAL 24", 3000);
+    showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
     restartButton.hidden = false;
   } else if (score === 12) {
     showMessage("HALFWAY HOME");
