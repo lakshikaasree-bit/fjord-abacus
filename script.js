@@ -66,6 +66,7 @@ let draggingBead = null;
 let dragOffsetX = 0;
 let selectedRail = 0;
 let selectedSlot = 0;
+let selectedLane = 0;
 let tutorialStepIndex = 0;
 let tutorialActive = false;
 let frictionMode = "high";
@@ -420,6 +421,41 @@ function drawAbacus() {
 
   const beadSize = Math.max(15, Math.min(26, boxW / 24));
   const railGap = (boxH - 70) / (railValues.length - 1);
+  if (GOAL === 24) {
+    const laneValues = [1, 2, 5];
+    const laneRailGap = (boxH / 2 - 38) / 2;
+    laneTargets.forEach((targets, laneIndex) => {
+      const laneTop = top + laneIndex * boxH / 2;
+      px(left + 18, laneTop + 12, boxW - 36, 2, laneIndex === 0 ? "#89aaa7" : "#6f9998");
+      ctx.fillStyle = "#d7e9e3";
+      ctx.font = `900 ${Math.max(8, beadSize * 0.42)}px "Courier New"`;
+      ctx.textAlign = "left";
+      ctx.fillText(laneIndex === 0 ? "LANE A" : "LANE B", left + 62, laneTop + 24);
+      ctx.textAlign = "center";
+
+      laneValues.forEach((value, railIndex) => {
+        const y = top + 32 + laneIndex * boxH / 2 + railIndex * laneRailGap;
+        px(left + 58, y - 4, boxW - 86, 8, "#6a8178");
+        px(left + 58, y - 2, boxW - 86, 2, "#edf0d2");
+
+        const columnSum = getRailSum(railIndex, laneIndex);
+        const target = targets[railIndex];
+        const balanced = columnSum === target;
+        const statusWidth = 48;
+        const statusX = left + 8;
+        ctx.fillStyle = balanced ? "#75c5a1" : "#cf7d78";
+        ctx.fillRect(statusX, y - 18, statusWidth, 36);
+        ctx.strokeStyle = balanced ? "#b8e8cf" : "#e8aaa2";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(statusX, y - 18, statusWidth, 36);
+        ctx.fillStyle = "#102f3b";
+        ctx.font = `900 ${Math.max(8, beadSize * 0.42)}px "Courier New"`;
+        ctx.fillText(String(value).padStart(2, "0"), statusX + statusWidth / 2, y - 5);
+        ctx.font = `900 ${Math.max(7, beadSize * 0.36)}px "Courier New"`;
+        ctx.fillText(`${columnSum}/${target}`, statusX + statusWidth / 2, y + 10);
+      });
+    });
+  } else {
   railValues.forEach((value, railIndex) => {
     const y = top + 35 + railIndex * railGap;
     if (gameStarted && !won && railIndex === selectedRail) {
@@ -451,6 +487,7 @@ function drawAbacus() {
 
     ctx.textAlign = "center";
   });
+  }
 
   beads.forEach((bead) => drawBead(bead.x, bead.y, bead.r, bead.color, bead.active));
   drawFrictionEffects(left, top, boxW, boxH);
@@ -635,6 +672,16 @@ function getRailSum(railIndex, laneIndex) {
 function getBeadTarget(bead) {
   const geometry = getAbacusGeometry();
   const railIndex = bead.rail;
+  if (GOAL === 24) {
+    const lane = bead.lane || 0;
+    const laneRailGap = (geometry.boxH / 2 - 38) / 2;
+    const y = geometry.top + 32 + lane * geometry.boxH / 2 + railIndex * laneRailGap;
+    const spacing = geometry.beadSize * 1.35;
+    const x = bead.active
+      ? geometry.railRight - 32 - bead.slot * spacing
+      : geometry.railLeft + 32 + bead.slot * spacing;
+    return { x, y };
+  }
   const y = geometry.top + 35 + railIndex * geometry.railGap;
   const spacing = geometry.beadSize * 1.35;
   const x = bead.active
@@ -645,6 +692,16 @@ function getBeadTarget(bead) {
 
 function getSlotPosition(bead, side, slot) {
   const geometry = getAbacusGeometry();
+  if (GOAL === 24) {
+    const lane = bead.lane || 0;
+    const laneRailGap = (geometry.boxH / 2 - 38) / 2;
+    const y = geometry.top + 32 + lane * geometry.boxH / 2 + bead.rail * laneRailGap;
+    const spacing = geometry.beadSize * 1.35;
+    const x = side
+      ? geometry.railRight - 32 - slot * spacing
+      : geometry.railLeft + 32 + slot * spacing;
+    return { x, y };
+  }
   const y = geometry.top + 35 + bead.rail * geometry.railGap;
   const spacing = geometry.beadSize * 1.35;
   const x = side
@@ -656,6 +713,7 @@ function getSlotPosition(bead, side, slot) {
 function isSlotOccupied(bead, side, slot) {
   return beads.some((other) =>
     other !== bead &&
+    (typeof bead.lane !== "number" || other.lane === bead.lane) &&
     other.rail === bead.rail &&
     other.active === side &&
     other.slot === slot
@@ -663,7 +721,9 @@ function isSlotOccupied(bead, side, slot) {
 }
 
 function findNearestFreeSlot(bead, side, x) {
-  const count = railBeadCounts[bead.rail];
+  const count = GOAL === 24
+    ? (bead.rail === 0 ? 3 : bead.rail === 1 ? 3 : 1)
+    : railBeadCounts[bead.rail];
   let nearestSlot = 0;
   let nearestDistance = Infinity;
 
@@ -687,10 +747,52 @@ function updateScore() {
   return score;
 }
 
+function isPuzzleBalanced() {
+  if (GOAL === 24) {
+    return laneTargets.every((targets, laneIndex) =>
+      targets.every((target, railIndex) =>
+        getRailSum(railIndex, laneIndex) === target
+      )
+    );
+  }
+  return railValues.every((_, railIndex) =>
+    getRailSum(railIndex) === columnTargets[railIndex]
+  );
+}
+
 function initializeAbacusBeads() {
   beads = [];
   selectedRail = 0;
   selectedSlot = 0;
+  selectedLane = 0;
+  if (GOAL === 24) {
+    const laneValues = [1, 2, 5];
+    const laneCounts = [3, 3, 1];
+    laneValues.forEach((value, railIndex) => {
+      for (let lane = 0; lane < 2; lane++) {
+        for (let slot = 0; slot < laneCounts[railIndex]; slot++) {
+          const bead = {
+            lane,
+            rail: railIndex,
+            slot,
+            value,
+            active: false,
+            r: getAbacusGeometry().beadSize,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            color: beadColors[(railIndex + lane * 2) % beadColors.length]
+          };
+          const target = getBeadTarget(bead);
+          bead.x = target.x;
+          bead.y = target.y;
+          beads.push(bead);
+        }
+      }
+    });
+    return;
+  }
   railValues.forEach((value, railIndex) => {
     const count = railBeadCounts[railIndex];
     for (let slot = 0; slot < count; slot++) {
@@ -906,7 +1008,10 @@ canvas.addEventListener("pointermove", (event) => {
     const geometry = getAbacusGeometry();
     const x = event.clientX - rect.left;
     const previousX = draggingBead.x;
-    const y = geometry.top + 35 + draggingBead.rail * geometry.railGap;
+    const y = GOAL === 24
+      ? geometry.top + 32 + (draggingBead.lane || 0) * geometry.boxH / 2 +
+        draggingBead.rail * ((geometry.boxH / 2 - 38) / 2)
+      : geometry.top + 35 + draggingBead.rail * geometry.railGap;
     const clampedX = Math.max(
       geometry.railLeft + draggingBead.r,
       Math.min(geometry.railRight - draggingBead.r, x - dragOffsetX)
@@ -957,6 +1062,7 @@ canvas.addEventListener("pointerdown", (event) => {
   dragOffsetX = x - hit.x;
   selectedRail = hit.rail;
   selectedSlot = hit.slot;
+  selectedLane = typeof hit.lane === "number" ? hit.lane : 0;
   canvas.setPointerCapture(event.pointerId);
 });
 
@@ -990,7 +1096,7 @@ function releaseBead(event) {
   advanceTutorial();
   playTone(320 + score * 8);
 
-  const allBalanced = railValues.every((_, railIndex) => getRailSum(railIndex) === columnTargets[railIndex]);
+  const allBalanced = isPuzzleBalanced();
 
   if (score === GOAL && allBalanced) {
     showLevelComplete();
@@ -1014,6 +1120,7 @@ canvas.addEventListener("pointercancel", releaseBead);
 function moveSelectedBeadKeyboard(active) {
   const candidates = beads.filter((bead) =>
     bead.rail === selectedRail &&
+    (typeof bead.lane !== "number" || bead.lane === selectedLane) &&
     bead.slot >= 0
   );
   const bead = candidates.find((item) => item.slot === selectedSlot) || candidates[0];
@@ -1027,9 +1134,7 @@ function moveSelectedBeadKeyboard(active) {
   advanceTutorial();
   playTone(320 + score * 8);
 
-  const allBalanced = railValues.every((_, railIndex) =>
-    getRailSum(railIndex) === columnTargets[railIndex]
-  );
+  const allBalanced = isPuzzleBalanced();
   if (score === GOAL && allBalanced) {
     showLevelComplete();
   } else if (score === GOAL) {
@@ -1053,20 +1158,29 @@ window.addEventListener("keydown", (event) => {
 
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const direction = event.key === "ArrowLeft" ? -1 : 1;
-    selectedRail = (selectedRail + direction + railValues.length) % railValues.length;
+    const columnCount = GOAL === 24 ? 3 : railValues.length;
+    selectedRail = (selectedRail + direction + columnCount) % columnCount;
     selectedSlot = Math.min(
       selectedSlot,
-      railBeadCounts[selectedRail] - 1
+      (GOAL === 24
+        ? selectedRail === 0 ? 3 : selectedRail === 1 ? 3 : 1
+        : railBeadCounts[selectedRail]) - 1
     );
     playTone(280);
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-    const direction = event.key === "ArrowUp" ? -1 : 1;
-    selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
-      railBeadCounts[selectedRail];
+    if (GOAL === 24) {
+      selectedLane = selectedLane === 0 ? 1 : 0;
+    } else {
+      const direction = event.key === "ArrowUp" ? -1 : 1;
+      selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
+        railBeadCounts[selectedRail];
+    }
     playTone(300);
   } else if (event.key === " ") {
     const bead = beads.find((item) =>
-      item.rail === selectedRail && item.slot === selectedSlot
+      item.rail === selectedRail &&
+      item.slot === selectedSlot &&
+      (typeof item.lane !== "number" || item.lane === selectedLane)
     );
     if (bead) moveSelectedBeadKeyboard(!bead.active);
   }
