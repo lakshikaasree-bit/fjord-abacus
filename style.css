@@ -115,6 +115,48 @@ body {
   background: rgba(22, 70, 82, 0.84);
 }
 
+.friction-button {
+  height: 62px;
+  min-width: 116px;
+  border: 2px solid rgba(220, 245, 240, 0.28);
+  color: #edf8ee;
+  background: rgba(8, 32, 48, 0.82);
+  backdrop-filter: blur(7px);
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: center;
+  transition: 160ms ease;
+}
+
+.friction-button span,
+.friction-button strong {
+  display: block;
+  line-height: 1.2;
+}
+
+.friction-button span {
+  color: #91bbb2;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.friction-button strong {
+  margin-top: 4px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.friction-button.zero {
+  border-color: rgba(196, 235, 225, 0.62);
+  background: rgba(39, 94, 103, 0.88);
+}
+
+.friction-button:hover {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+}
+
 .score-card span,
 .goal-card span {
   color: #91bbb2;

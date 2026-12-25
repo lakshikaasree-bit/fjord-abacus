@@ -18,6 +18,8 @@ const menuToggleSound = document.getElementById("menuToggleSound");
 const menuSoundButton = document.getElementById("menuSoundButton");
 const soundLabel = document.getElementById("soundLabel");
 const controlsHint = document.getElementById("controlsHint");
+const frictionButton = document.getElementById("frictionButton");
+const frictionLabel = document.getElementById("frictionLabel");
 const tutorialCard = document.getElementById("tutorialCard");
 const tutorialStep = document.getElementById("tutorialStep");
 const tutorialTitle = document.getElementById("tutorialTitle");
@@ -51,6 +53,7 @@ let selectedRail = 0;
 let selectedSlot = 0;
 let tutorialStepIndex = 0;
 let tutorialActive = false;
+let frictionMode = "high";
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -589,6 +592,8 @@ function initializeAbacusBeads() {
         r: 0,
         x: 0,
         y: 0,
+        vx: 0,
+        vy: 0,
         color: beadColors[railIndex % beadColors.length]
       };
       const target = getBeadTarget(bead);
@@ -632,8 +637,27 @@ function updateBeadPositions() {
   for (const bead of beads) {
     if (draggingBead !== bead) {
       const target = getBeadTarget(bead);
-      bead.x += (target.x - bead.x) * 0.18;
-      bead.y += (target.y - bead.y) * 0.18;
+      if (frictionMode === "high") {
+        bead.x += (target.x - bead.x) * 0.34;
+        bead.y += (target.y - bead.y) * 0.34;
+        bead.vx *= 0.62;
+        bead.vy *= 0.62;
+        if (Math.abs(target.x - bead.x) < 0.5) bead.x = target.x;
+        if (Math.abs(target.y - bead.y) < 0.5) bead.y = target.y;
+      } else {
+        bead.vx += (target.x - bead.x) * 0.035;
+        bead.vy += (target.y - bead.y) * 0.035;
+        bead.vx *= 0.92;
+        bead.vy *= 0.92;
+        bead.x += bead.vx;
+        bead.y += bead.vy;
+
+        const geometry = getAbacusGeometry();
+        bead.x = Math.max(
+          geometry.railLeft + bead.r,
+          Math.min(geometry.railRight - bead.r, bead.x)
+        );
+      }
     }
     bead.r += (getAbacusGeometry().beadSize - bead.r) * 0.18;
   }
@@ -743,6 +767,7 @@ canvas.addEventListener("pointermove", (event) => {
   if (draggingBead) {
     const geometry = getAbacusGeometry();
     const x = event.clientX - rect.left;
+    const previousX = draggingBead.x;
     const y = geometry.top + 35 + draggingBead.rail * geometry.railGap;
     const clampedX = Math.max(
       geometry.railLeft + draggingBead.r,
@@ -753,8 +778,15 @@ canvas.addEventListener("pointermove", (event) => {
     const preview = getSlotPosition(draggingBead, side, previewSlot);
     draggingBead.previewActive = side;
     draggingBead.previewSlot = previewSlot;
-    draggingBead.x += (preview.x - draggingBead.x) * 0.55;
-    draggingBead.y += (y - draggingBead.y) * 0.55;
+    if (frictionMode === "high") {
+      draggingBead.x += (preview.x - draggingBead.x) * 0.58;
+      draggingBead.y += (y - draggingBead.y) * 0.58;
+      draggingBead.vx = 0;
+    } else {
+      draggingBead.vx = (clampedX - previousX) * 0.18;
+      draggingBead.x += (preview.x - draggingBead.x) * 0.22;
+      draggingBead.y += (y - draggingBead.y) * 0.22;
+    }
     const previewScore = beads.reduce((total, bead) => {
       const isPreviewBead = bead === draggingBead;
       return total + ((isPreviewBead ? side : bead.active) ? bead.value : 0);
@@ -954,6 +986,23 @@ document.querySelectorAll(".level-button").forEach((button) => {
 
 menuToggleSound.addEventListener("click", () => setSound(!soundOn));
 menuSoundButton.addEventListener("click", () => setSound(!soundOn));
+
+frictionButton.addEventListener("click", () => {
+  frictionMode = frictionMode === "high" ? "zero" : "high";
+  const zeroMode = frictionMode === "zero";
+  frictionLabel.textContent = zeroMode ? "ZERO FRICTION" : "HIGH FRICTION";
+  frictionButton.classList.toggle("zero", zeroMode);
+  frictionButton.setAttribute(
+    "aria-label",
+    zeroMode ? "Switch to high-friction mode" : "Switch to zero-friction mode"
+  );
+  for (const bead of beads) {
+    bead.vx = 0;
+    bead.vy = 0;
+  }
+  playTone(zeroMode ? 520 : 260);
+  showMessage(zeroMode ? "ZERO-FRICTION ROOM" : "HIGH-FRICTION ROOM", 1300);
+});
 
 document.querySelectorAll(".dialog-panel").forEach((panel) => {
   panel.addEventListener("pointerdown", (event) => {
