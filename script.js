@@ -1441,11 +1441,17 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (gamePaused) return;
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab", " "].includes(event.key)) {
     event.preventDefault();
   }
 
-  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+  if (event.key === "Tab" && GOAL === 24) {
+    selectedLane = selectedLane === 0 ? 1 : 0;
+    selectedSlot = 0;
+    updateLaneProgress();
+    updateColumnSummary();
+    playSound("lane");
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const direction = event.key === "ArrowLeft" ? -1 : 1;
     const columnCount = GOAL === 24 ? 3 : railValues.length;
     selectedRail = (selectedRail + direction + columnCount) % columnCount;
@@ -1457,14 +1463,11 @@ window.addEventListener("keydown", (event) => {
     );
     playSound("lane");
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-    if (GOAL === 24) {
-      selectedLane = selectedLane === 0 ? 1 : 0;
-      updateLaneProgress();
-    } else {
-      const direction = event.key === "ArrowUp" ? -1 : 1;
-      selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
-        railBeadCounts[selectedRail];
-    }
+    const direction = event.key === "ArrowUp" ? -1 : 1;
+    const slotCount = GOAL === 24
+      ? (selectedRail === 0 ? 3 : selectedRail === 1 ? 3 : 1)
+      : railBeadCounts[selectedRail];
+    selectedSlot = (selectedSlot + direction + slotCount) % slotCount;
     playSound("lane");
   } else if (event.key === " ") {
     const bead = beads.find((item) =>
