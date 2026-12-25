@@ -23,6 +23,41 @@ body {
   isolation: isolate;
 }
 
+.game-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 72%, rgba(123, 214, 238, 0.14), transparent 24%),
+    linear-gradient(180deg, rgba(183, 236, 248, 0.02), rgba(109, 201, 224, 0.08));
+  transition: opacity 500ms ease, background 500ms ease;
+  pointer-events: none;
+}
+
+.game-shell.zero-friction::after {
+  opacity: 1;
+  animation: bluePulse 2.8s ease-in-out infinite;
+}
+
+.game-shell.high-friction::after {
+  opacity: 0.8;
+  background:
+    radial-gradient(circle at 18% 82%, rgba(234, 246, 239, 0.12), transparent 12%),
+    radial-gradient(circle at 82% 78%, rgba(234, 246, 239, 0.10), transparent 10%),
+    linear-gradient(135deg, rgba(219, 235, 228, 0.08), transparent 55%);
+  animation: frostyPulse 1.8s steps(4, end) infinite;
+}
+
+@keyframes bluePulse {
+  50% { opacity: 0.68; }
+}
+
+@keyframes frostyPulse {
+  50% { filter: contrast(1.08) brightness(1.04); }
+}
+
 [hidden] {
   display: none !important;
 }

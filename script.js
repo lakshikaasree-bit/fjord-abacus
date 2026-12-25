@@ -26,6 +26,7 @@ const tutorialTitle = document.getElementById("tutorialTitle");
 const tutorialText = document.getElementById("tutorialText");
 const nextTutorial = document.getElementById("nextTutorial");
 const skipTutorial = document.getElementById("skipTutorial");
+const gameShell = document.querySelector(".game-shell");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -54,6 +55,8 @@ let selectedSlot = 0;
 let tutorialStepIndex = 0;
 let tutorialActive = false;
 let frictionMode = "high";
+let frictionVisual = 0;
+let frictionTarget = 0;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -432,7 +435,54 @@ function drawAbacus() {
   });
 
   beads.forEach((bead) => drawBead(bead.x, bead.y, bead.r, bead.color, bead.active));
+  drawFrictionEffects(left, top, boxW, boxH);
   return { left, top, right: left + boxW, bottom: top + boxH, cx, cy, boxW, boxH, beadSize };
+}
+
+function drawFrictionEffects(left, top, boxW, boxH) {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+
+  if (frictionVisual > 0.02) {
+    ctx.strokeStyle = `rgba(122, 212, 238, ${0.18 + frictionVisual * 0.38})`;
+    ctx.lineWidth = 1.5;
+    for (let rail = 0; rail < railValues.length; rail++) {
+      const y = top + 35 + rail * ((boxH - 70) / (railValues.length - 1));
+      ctx.beginPath();
+      ctx.moveTo(left + 58, y);
+      ctx.lineTo(left + boxW - 28, y);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(176, 232, 248, ${0.12 * frictionVisual})`;
+      for (let streak = 0; streak < 3; streak++) {
+        const x = left + 70 + ((sceneTime * (0.018 + rail * 0.002) + streak * 83) % (boxW - 110));
+        ctx.fillRect(x, y - 1, 18 + streak * 8, 2);
+      }
+    }
+  }
+
+  const frost = 1 - frictionVisual;
+  if (frost > 0.02) {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = `rgba(214, 239, 231, ${0.18 * frost})`;
+    ctx.fillStyle = `rgba(232, 246, 239, ${0.28 * frost})`;
+    ctx.lineWidth = 1;
+    for (let rail = 0; rail < railValues.length; rail++) {
+      const y = top + 35 + rail * ((boxH - 70) / (railValues.length - 1));
+      for (let crystal = 0; crystal < 4; crystal++) {
+        const x = left + 78 + crystal * ((boxW - 126) / 3);
+        ctx.beginPath();
+        ctx.moveTo(x - 5, y - 5);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x - 2, y + 7);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 8, y - 3);
+        ctx.stroke();
+        ctx.fillRect(x - 7 - (crystal % 2) * 3, y - 8, 3, 3);
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function drawBead(x, y, r, color, active) {
@@ -667,6 +717,7 @@ function frame(time) {
   const dt = Math.min((time - lastTime) / 1000 || 0, 0.033);
   lastTime = time;
   sceneTime = time;
+  frictionVisual += (frictionTarget - frictionVisual) * 0.07;
   ctx.clearRect(0, 0, width, height);
   drawFjord();
   drawAbacus();
@@ -990,6 +1041,9 @@ menuSoundButton.addEventListener("click", () => setSound(!soundOn));
 frictionButton.addEventListener("click", () => {
   frictionMode = frictionMode === "high" ? "zero" : "high";
   const zeroMode = frictionMode === "zero";
+  frictionTarget = zeroMode ? 1 : 0;
+  gameShell.classList.toggle("zero-friction", zeroMode);
+  gameShell.classList.toggle("high-friction", !zeroMode);
   frictionLabel.textContent = zeroMode ? "ZERO FRICTION" : "HIGH FRICTION";
   frictionButton.classList.toggle("zero", zeroMode);
   frictionButton.setAttribute(
@@ -1014,6 +1068,7 @@ window.addEventListener("resize", resize);
 
 resize();
 openMenu();
+gameShell.classList.add("high-friction");
 initializeAbacusBeads();
 document.querySelector('[data-level="24"]').classList.add("selected");
 requestAnimationFrame(frame);
