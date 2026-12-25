@@ -42,6 +42,9 @@ const laneAButton = document.getElementById("laneAButton");
 const laneBButton = document.getElementById("laneBButton");
 const laneASum = document.getElementById("laneASum");
 const laneBSum = document.getElementById("laneBSum");
+const currentLevel = document.getElementById("currentLevel");
+const columnSummary = document.getElementById("columnSummary");
+const columnSummaryRows = document.getElementById("columnSummaryRows");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -620,6 +623,7 @@ function showLevelComplete() {
   tutorialCard.hidden = true;
   controlsHint.hidden = true;
   pauseButton.hidden = true;
+  columnSummary.hidden = true;
   restartButton.hidden = true;
 
   const elapsed = getLevelTimeLimit() - Math.max(0, remainingTime);
@@ -816,6 +820,7 @@ function updateScore() {
   score = beads.reduce((total, bead) => total + (bead.active ? bead.value : 0), 0);
   scoreEl.textContent = String(score).padStart(3, "0");
   updateLaneProgress();
+  updateColumnSummary();
   return score;
 }
 
@@ -851,11 +856,44 @@ function updateLaneProgress() {
   laneBButton.classList.toggle("correct", isLaneBalanced(1));
 }
 
+function updateColumnSummary() {
+  if (!gameStarted) {
+    columnSummary.hidden = true;
+    return;
+  }
+
+  columnSummary.hidden = false;
+  columnSummaryRows.innerHTML = "";
+
+  if (GOAL === 24) {
+    laneTargets.forEach((targets, laneIndex) => {
+      targets.forEach((target, railIndex) => {
+        const current = getRailSum(railIndex, laneIndex);
+        const value = [1, 2, 5][railIndex];
+        const row = document.createElement("div");
+        row.className = `column-summary-row ${current === target ? "correct" : "incorrect"}`;
+        row.innerHTML = `<span>L${laneIndex + 1} · ${value}</span><strong>${current}/${target}</strong>`;
+        columnSummaryRows.appendChild(row);
+      });
+    });
+  } else {
+    railValues.forEach((value, railIndex) => {
+      const current = getRailSum(railIndex);
+      const target = columnTargets[railIndex];
+      const row = document.createElement("div");
+      row.className = `column-summary-row ${current === target ? "correct" : "incorrect"}`;
+      row.innerHTML = `<span>COL ${railIndex + 1} · ${value}</span><strong>${current}/${target}</strong>`;
+      columnSummaryRows.appendChild(row);
+    });
+  }
+}
+
 function switchLane(laneIndex) {
   if (GOAL !== 24) return;
   selectedLane = laneIndex;
   selectedSlot = Math.min(selectedSlot, 2);
   updateLaneProgress();
+  updateColumnSummary();
   playTone(laneIndex === 0 ? 300 : 360);
   showMessage(laneIndex === 0 ? "LANE A SELECTED" : "LANE B SELECTED", 900);
 }
@@ -1058,6 +1096,7 @@ function resetGame() {
   setColumnTargets();
   initializeAbacusBeads();
   updateLaneProgress();
+  updateColumnSummary();
   scoreEl.textContent = "000";
   goalEl.textContent = String(GOAL);
   restartButton.hidden = true;
@@ -1088,6 +1127,7 @@ function openMenu() {
   tutorialActive = false;
   pauseButton.hidden = true;
   laneProgress.hidden = true;
+  columnSummary.hidden = true;
   levelComplete.hidden = true;
 }
 
@@ -1101,6 +1141,7 @@ function startGame() {
   menuSoundButton.hidden = true;
   controlsHint.hidden = false;
   pauseButton.hidden = false;
+  currentLevel.textContent = GOAL === 8 ? "LEVEL 1" : GOAL === 24 ? "LEVEL 2" : "LEVEL 3";
   resetGame();
   showMessage(`${selectedLevelName.toUpperCase()} — GOAL ${GOAL}`, 1500);
 }

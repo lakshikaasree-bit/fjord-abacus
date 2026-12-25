@@ -324,6 +324,70 @@ body {
   background: rgba(69, 137, 112, 0.92);
 }
 
+.column-summary {
+  position: absolute;
+  left: clamp(16px, 4vw, 52px);
+  top: clamp(88px, 12vw, 112px);
+  z-index: 5;
+  width: min(250px, calc(100% - 32px));
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 244, 239, 0.28);
+  color: #edf7ef;
+  background: rgba(8, 32, 48, 0.78);
+  backdrop-filter: blur(7px);
+  box-shadow: 0 8px 20px rgba(3, 20, 32, 0.16);
+  pointer-events: none;
+}
+
+.column-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  color: #b8d5d1;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.column-summary-heading small {
+  color: #91bbb2;
+  font-size: 7px;
+}
+
+.column-summary-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.column-summary-row {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  border: 1px solid rgba(224, 244, 239, 0.16);
+  background: rgba(45, 91, 99, 0.48);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+}
+
+.column-summary-row.correct {
+  border-color: rgba(157, 224, 193, 0.62);
+  background: rgba(69, 137, 112, 0.58);
+}
+
+.column-summary-row.incorrect {
+  border-color: rgba(224, 155, 140, 0.52);
+  background: rgba(105, 62, 61, 0.42);
+}
+
+.column-summary-row span {
+  color: #c7dcda;
+  font-size: 8px;
+}
+
 .completion-overlay {
   position: absolute;
   inset: 0;
@@ -998,6 +1062,41 @@ kbd {
 }
 
 @media (max-width: 620px) {
+  .hud {
+    gap: 5px;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .level-card,
+  .score-card,
+  .goal-card,
+  .timer-card,
+  .friction-button {
+    height: 54px;
+  }
+
+  .level-card,
+  .score-card,
+  .goal-card,
+  .timer-card {
+    min-width: 62px;
+  }
+
+  .friction-button {
+    min-width: 82px;
+  }
+
+  .friction-button strong {
+    max-width: 78px;
+    font-size: 7px;
+  }
+
+  .column-summary {
+    top: 78px;
+  }
   .brand {
     min-width: 130px;
   }
