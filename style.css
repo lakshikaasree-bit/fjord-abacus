@@ -192,6 +192,57 @@ body {
   transform: translateY(-2px);
 }
 
+.timer-card {
+  height: 62px;
+  min-width: 96px;
+  display: grid;
+  place-content: center;
+  border: 2px solid rgba(220, 245, 240, 0.28);
+  color: #edf8ee;
+  background: rgba(8, 32, 48, 0.82);
+  backdrop-filter: blur(7px);
+  text-align: center;
+}
+
+.timer-card span {
+  color: #91bbb2;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.timer-card strong {
+  margin-top: 3px;
+  font-family: "Courier New", monospace;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+}
+
+.timer-card.danger {
+  border-color: rgba(224, 155, 140, 0.72);
+  background: rgba(105, 62, 61, 0.88);
+  animation: timerPulse 1s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  50% { filter: brightness(1.16); }
+}
+
+.pause-button {
+  position: absolute;
+  left: clamp(16px, 4vw, 52px);
+  bottom: clamp(68px, 8vw, 92px);
+  z-index: 6;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(224, 246, 237, 0.38);
+  color: #edf8ee;
+  background: rgba(8, 32, 48, 0.88);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 900;
+}
+
 .score-card span,
 .goal-card span {
   color: #91bbb2;

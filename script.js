@@ -20,6 +20,10 @@ const soundLabel = document.getElementById("soundLabel");
 const controlsHint = document.getElementById("controlsHint");
 const frictionButton = document.getElementById("frictionButton");
 const frictionLabel = document.getElementById("frictionLabel");
+const timerEl = document.getElementById("timer");
+const timerCard = document.getElementById("timerCard");
+const pauseButton = document.getElementById("pauseButton");
+const pauseIcon = document.getElementById("pauseIcon");
 const tutorialCard = document.getElementById("tutorialCard");
 const tutorialStep = document.getElementById("tutorialStep");
 const tutorialTitle = document.getElementById("tutorialTitle");
@@ -57,6 +61,10 @@ let tutorialActive = false;
 let frictionMode = "high";
 let frictionVisual = 0;
 let frictionTarget = 0;
+let remainingTime = 90;
+let timerRunning = false;
+let gamePaused = false;
+let gameOver = false;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -533,6 +541,24 @@ function setColumnTargets() {
   }
 }
 
+function getLevelTimeLimit() {
+  if (GOAL === 8) return 90;
+  if (GOAL === 24) return 120;
+  return 150;
+}
+
+function formatTime(seconds) {
+  const safeSeconds = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function updateTimerDisplay() {
+  timerEl.textContent = formatTime(remainingTime);
+  timerCard.classList.toggle("danger", remainingTime <= 15 && remainingTime > 0);
+}
+
 function updateTutorialCard(step) {
   if (GOAL !== 8) {
     tutorialCard.hidden = true;
@@ -718,6 +744,19 @@ function frame(time) {
   lastTime = time;
   sceneTime = time;
   frictionVisual += (frictionTarget - frictionVisual) * 0.07;
+  if (timerRunning && !gamePaused && !won && !gameOver) {
+    remainingTime -= dt;
+    updateTimerDisplay();
+    if (remainingTime <= 0) {
+      remainingTime = 0;
+      gameOver = true;
+      timerRunning = false;
+      draggingBead = null;
+      updateTimerDisplay();
+      showMessage("TIME EXPIRED — VOYAGE FAILED", 3000);
+      restartButton.hidden = false;
+    }
+  }
   ctx.clearRect(0, 0, width, height);
   drawFjord();
   drawAbacus();
@@ -757,6 +796,13 @@ function playTone(frequency = 440) {
 function resetGame() {
   score = 0;
   won = false;
+  gameOver = false;
+  gamePaused = false;
+  timerRunning = true;
+  remainingTime = getLevelTimeLimit();
+  updateTimerDisplay();
+  pauseIcon.textContent = "Ⅱ";
+  pauseButton.setAttribute("aria-label", "Pause game");
   draggingBead = null;
   ripples = [];
   setColumnTargets();
@@ -777,6 +823,9 @@ function resetGame() {
 
 function openMenu() {
   gameStarted = false;
+  timerRunning = false;
+  gamePaused = false;
+  gameOver = false;
   mainMenu.hidden = false;
   hud.hidden = true;
   backButton.hidden = true;
@@ -786,6 +835,7 @@ function openMenu() {
   controlsHint.hidden = true;
   tutorialCard.hidden = true;
   tutorialActive = false;
+  pauseButton.hidden = true;
 }
 
 function startGame() {
@@ -797,6 +847,7 @@ function startGame() {
   backButton.hidden = false;
   menuSoundButton.hidden = true;
   controlsHint.hidden = false;
+  pauseButton.hidden = false;
   resetGame();
   showMessage(`${selectedLevelName.toUpperCase()} — GOAL ${GOAL}`, 1500);
 }
@@ -847,7 +898,7 @@ canvas.addEventListener("pointermove", (event) => {
 });
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (!gameStarted || won) return;
+  if (!gameStarted || won || gameOver || gamePaused) return;
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
@@ -959,7 +1010,13 @@ function moveSelectedBeadKeyboard(active) {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (!gameStarted || won) return;
+  if (!gameStarted || won || gameOver) return;
+  if (event.key.toLowerCase() === "p" && !gamePaused) {
+    event.preventDefault();
+    pauseButton.click();
+    return;
+  }
+  if (gamePaused) return;
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) {
     event.preventDefault();
   }
@@ -988,6 +1045,23 @@ window.addEventListener("keydown", (event) => {
 playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
 restartButton.addEventListener("click", startGame);
+
+pauseButton.addEventListener("click", () => {
+  if (!gameStarted || won || gameOver) return;
+  gamePaused = !gamePaused;
+  pauseIcon.textContent = gamePaused ? "▶" : "Ⅱ";
+  pauseButton.setAttribute("aria-label", gamePaused ? "Resume game" : "Pause game");
+  showMessage(gamePaused ? "VOYAGE PAUSED" : "VOYAGE RESUMED", 1100);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && gameStarted && !won && !gameOver) {
+    gamePaused = true;
+    pauseIcon.textContent = "▶";
+    pauseButton.setAttribute("aria-label", "Resume game");
+    showMessage("VOYAGE PAUSED", 1100);
+  }
+});
 
 nextTutorial.addEventListener("click", () => {
   if (!tutorialActive) return;
