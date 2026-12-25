@@ -35,6 +35,7 @@ const levelComplete = document.getElementById("levelComplete");
 const completeTime = document.getElementById("completeTime");
 const completeScore = document.getElementById("completeScore");
 const completeTitle = document.getElementById("completeTitle");
+const completeEyebrow = document.getElementById("completeEyebrow");
 const playAgainButton = document.getElementById("playAgainButton");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const laneProgress = document.getElementById("laneProgress");
@@ -634,7 +635,10 @@ function showLevelComplete() {
   restartButton.hidden = true;
 
   const elapsed = getLevelTimeLimit() - Math.max(0, remainingTime);
-  completeTitle.textContent = `LEVEL ${GOAL === 8 ? "1" : GOAL === 24 ? "2" : "3"}`;
+  completeEyebrow.textContent = GOAL === 24 ? "DUAL-LANE VICTORY" : "VOYAGE COMPLETE";
+  completeTitle.textContent = GOAL === 24
+    ? "VICTORY"
+    : `LEVEL ${GOAL === 8 ? "1" : "3"} COMPLETE`;
   completeTime.textContent = formatTime(elapsed);
   completeScore.textContent = String(score).padStart(3, "0");
   nextLevelButton.textContent = GOAL === 40 ? "MENU" : "NEXT LEVEL";
@@ -1056,6 +1060,9 @@ function frame(time) {
       showMessage("TIME EXPIRED — VOYAGE FAILED", 3000);
       playSound("gameOver");
       restartButton.hidden = false;
+      pausePanel.hidden = true;
+      levelComplete.hidden = true;
+      gameOverPanel.hidden = false;
     }
   }
   ctx.clearRect(0, 0, width, height);
@@ -1138,6 +1145,12 @@ function resetGame() {
   won = false;
   gameOver = false;
   gamePaused = false;
+  draggingBead = null;
+  selectedRail = 0;
+  selectedSlot = 0;
+  selectedLane = 0;
+  ripples = [];
+  lastTime = 0;
   timerRunning = true;
   remainingTime = getLevelTimeLimit();
   updateTimerDisplay();
@@ -1361,6 +1374,11 @@ function moveSelectedBeadKeyboard(active) {
 
 window.addEventListener("keydown", (event) => {
   if (!gameStarted || won || gameOver) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    pauseButton.click();
+    return;
+  }
   if (event.key.toLowerCase() === "p" && !gamePaused) {
     event.preventDefault();
     pauseButton.click();
@@ -1406,6 +1424,21 @@ playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
 restartButton.addEventListener("click", startGame);
 
+resumeButton.addEventListener("click", () => {
+  if (!gamePaused) return;
+  gamePaused = false;
+  pausePanel.hidden = true;
+  pauseIcon.textContent = "Ⅱ";
+  pauseButton.setAttribute("aria-label", "Pause game");
+  playSound("pause");
+  showMessage("VOYAGE RESUMED", 1100);
+});
+
+pauseRestartButton.addEventListener("click", startGame);
+gameOverRestartButton.addEventListener("click", startGame);
+pauseMenuButton.addEventListener("click", openMenu);
+gameOverMenuButton.addEventListener("click", openMenu);
+
 playAgainButton.addEventListener("click", startGame);
 
 nextLevelButton.addEventListener("click", () => {
@@ -1423,6 +1456,7 @@ pauseButton.addEventListener("click", () => {
   gamePaused = !gamePaused;
   pauseIcon.textContent = gamePaused ? "▶" : "Ⅱ";
   pauseButton.setAttribute("aria-label", gamePaused ? "Resume game" : "Pause game");
+  pausePanel.hidden = !gamePaused;
   playSound("pause");
   showMessage(gamePaused ? "VOYAGE PAUSED" : "VOYAGE RESUMED", 1100);
 });
@@ -1432,6 +1466,7 @@ document.addEventListener("visibilitychange", () => {
     gamePaused = true;
     pauseIcon.textContent = "▶";
     pauseButton.setAttribute("aria-label", "Resume game");
+    pausePanel.hidden = false;
     showMessage("VOYAGE PAUSED", 1100);
   }
 });
