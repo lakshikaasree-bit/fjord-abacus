@@ -31,6 +31,12 @@ const tutorialText = document.getElementById("tutorialText");
 const nextTutorial = document.getElementById("nextTutorial");
 const skipTutorial = document.getElementById("skipTutorial");
 const gameShell = document.querySelector(".game-shell");
+const levelComplete = document.getElementById("levelComplete");
+const completeTime = document.getElementById("completeTime");
+const completeScore = document.getElementById("completeScore");
+const completeTitle = document.getElementById("completeTitle");
+const playAgainButton = document.getElementById("playAgainButton");
+const nextLevelButton = document.getElementById("nextLevelButton");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -554,6 +560,25 @@ function formatTime(seconds) {
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
+function showLevelComplete() {
+  won = true;
+  timerRunning = false;
+  draggingBead = null;
+  gamePaused = false;
+  tutorialCard.hidden = true;
+  controlsHint.hidden = true;
+  pauseButton.hidden = true;
+  restartButton.hidden = true;
+
+  const elapsed = getLevelTimeLimit() - Math.max(0, remainingTime);
+  completeTitle.textContent = `LEVEL ${GOAL === 8 ? "1" : GOAL === 24 ? "2" : "3"}`;
+  completeTime.textContent = formatTime(elapsed);
+  completeScore.textContent = String(score).padStart(3, "0");
+  nextLevelButton.textContent = GOAL === 40 ? "MENU" : "NEXT LEVEL";
+  levelComplete.hidden = false;
+  playTone(660);
+}
+
 function updateTimerDisplay() {
   timerEl.textContent = formatTime(remainingTime);
   timerCard.classList.toggle("danger", remainingTime <= 15 && remainingTime > 0);
@@ -801,6 +826,7 @@ function resetGame() {
   timerRunning = true;
   remainingTime = getLevelTimeLimit();
   updateTimerDisplay();
+  levelComplete.hidden = true;
   pauseIcon.textContent = "Ⅱ";
   pauseButton.setAttribute("aria-label", "Pause game");
   draggingBead = null;
@@ -836,6 +862,7 @@ function openMenu() {
   tutorialCard.hidden = true;
   tutorialActive = false;
   pauseButton.hidden = true;
+  levelComplete.hidden = true;
 }
 
 function startGame() {
@@ -957,10 +984,7 @@ function releaseBead(event) {
   const allBalanced = railValues.every((_, railIndex) => getRailSum(railIndex) === columnTargets[railIndex]);
 
   if (score === GOAL && allBalanced) {
-    won = true;
-    tutorialCard.hidden = true;
-    showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
-    restartButton.hidden = false;
+    showLevelComplete();
   } else if (score === GOAL) {
     showMessage("TOTAL REACHED — BALANCE EACH COLUMN");
   } else if (score > GOAL) {
@@ -998,10 +1022,7 @@ function moveSelectedBeadKeyboard(active) {
     getRailSum(railIndex) === columnTargets[railIndex]
   );
   if (score === GOAL && allBalanced) {
-    won = true;
-    tutorialCard.hidden = true;
-    showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
-    restartButton.hidden = false;
+    showLevelComplete();
   } else if (score === GOAL) {
     showMessage("TOTAL REACHED — BALANCE EACH COLUMN");
   } else if (score > GOAL) {
@@ -1045,6 +1066,18 @@ window.addEventListener("keydown", (event) => {
 playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
 restartButton.addEventListener("click", startGame);
+
+playAgainButton.addEventListener("click", startGame);
+
+nextLevelButton.addEventListener("click", () => {
+  if (GOAL === 40) {
+    openMenu();
+    return;
+  }
+  GOAL = GOAL === 8 ? 24 : 40;
+  selectedLevelName = GOAL === 24 ? "North Passage" : "White Horizon";
+  startGame();
+});
 
 pauseButton.addEventListener("click", () => {
   if (!gameStarted || won || gameOver) return;

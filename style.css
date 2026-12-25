@@ -243,6 +243,108 @@ body {
   font-weight: 900;
 }
 
+.completion-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 29, 47, 0.62);
+  backdrop-filter: blur(10px);
+}
+
+.completion-card {
+  width: min(480px, 100%);
+  padding: 38px 42px 34px;
+  border: 1px solid rgba(224, 244, 239, 0.48);
+  color: #edf7ef;
+  background: rgba(12, 50, 65, 0.97);
+  box-shadow: 0 28px 70px rgba(3, 20, 32, 0.44);
+  text-align: center;
+}
+
+.complete-emblem {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 18px;
+  place-items: center;
+  border: 2px solid rgba(224, 244, 239, 0.72);
+  background: rgba(63, 125, 128, 0.78);
+  box-shadow: inset 0 0 0 7px rgba(12, 58, 70, 0.72);
+  transform: rotate(45deg);
+}
+
+.complete-emblem::first-letter {
+  transform: rotate(-45deg);
+}
+
+.completion-card h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 38px;
+  letter-spacing: 0.08em;
+}
+
+.complete-subtitle {
+  margin: 8px 0 24px;
+  color: #c1d8d4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.complete-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.complete-stats div {
+  display: grid;
+  min-height: 78px;
+  place-content: center;
+  border: 1px solid rgba(224, 244, 239, 0.28);
+  background: rgba(58, 112, 119, 0.38);
+}
+
+.complete-stats span {
+  color: #a9cac5;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.complete-stats strong {
+  margin-top: 6px;
+  font-family: "Courier New", monospace;
+  font-size: 22px;
+}
+
+.completion-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.completion-button {
+  min-width: 150px;
+  height: 48px;
+  border: 1px solid rgba(224, 244, 239, 0.48);
+  color: #edf7ef;
+  background: rgba(61, 119, 126, 0.92);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.completion-button.secondary {
+  background: transparent;
+}
+
 .score-card span,
 .goal-card span {
   color: #91bbb2;

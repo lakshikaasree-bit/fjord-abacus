@@ -65,6 +65,29 @@
       <button id="restartButton" class="restart-button" type="button" hidden>NEW VOYAGE</button>
       <button id="backButton" class="back-button" type="button" hidden>MENU</button>
 
+      <section id="levelComplete" class="completion-overlay" role="dialog" aria-modal="true" aria-labelledby="completeTitle" hidden>
+        <div class="completion-card">
+          <div class="complete-emblem" aria-hidden="true">◆</div>
+          <p class="eyebrow">VOYAGE COMPLETE</p>
+          <h2 id="completeTitle">LEVEL 1</h2>
+          <p class="complete-subtitle">All columns balanced</p>
+          <div class="complete-stats">
+            <div>
+              <span>COMPLETION TIME</span>
+              <strong id="completeTime">01:20</strong>
+            </div>
+            <div>
+              <span>SCORE</span>
+              <strong id="completeScore">008</strong>
+            </div>
+          </div>
+          <div class="completion-actions">
+            <button id="playAgainButton" class="completion-button secondary" type="button">PLAY AGAIN</button>
+            <button id="nextLevelButton" class="completion-button" type="button">NEXT LEVEL</button>
+          </div>
+        </div>
+      </section>
+
       <section id="mainMenu" class="menu-overlay" aria-labelledby="gameTitle">
         <div class="menu-snow" aria-hidden="true"></div>
         <div class="menu-content">
