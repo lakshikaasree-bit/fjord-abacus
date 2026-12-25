@@ -22,6 +22,8 @@ const tutorialCard = document.getElementById("tutorialCard");
 const tutorialStep = document.getElementById("tutorialStep");
 const tutorialTitle = document.getElementById("tutorialTitle");
 const tutorialText = document.getElementById("tutorialText");
+const nextTutorial = document.getElementById("nextTutorial");
+const skipTutorial = document.getElementById("skipTutorial");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -48,6 +50,7 @@ let dragOffsetX = 0;
 let selectedRail = 0;
 let selectedSlot = 0;
 let tutorialStepIndex = 0;
+let tutorialActive = false;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -480,19 +483,22 @@ function setColumnTargets() {
 function updateTutorialCard(step) {
   if (GOAL !== 8) {
     tutorialCard.hidden = true;
+    tutorialActive = false;
     return;
   }
 
   tutorialStepIndex = step;
+  tutorialActive = true;
   tutorialCard.hidden = false;
   const steps = [
-    ["Move a bead", "Drag one bead from the left side to the right."],
-    ["Balance column one", "Make the 1-column read 4/4 by moving four beads."],
-    ["Balance column two", "Make the 2-column read 4/4 by moving two beads."]
+    ["Move a bead", "Drag a bead left or right along its rail. Clicking also moves it. Try moving one bead now."],
+    ["Read column values", "Each bead on this rail has a value. The 1-column adds 1 per bead and the 2-column adds 2 per bead."],
+    ["Balance the target sums", "Move beads until every green column shows its target. The goal is 8: make 4/4 in the 1-column and 4/4 in the 2-column."]
   ];
   tutorialStep.textContent = `STEP ${step + 1} OF 3`;
   tutorialTitle.textContent = steps[step][0];
   tutorialText.textContent = steps[step][1];
+  nextTutorial.textContent = step === 2 ? "START" : "NEXT";
 
   tutorialCard.querySelectorAll(".tutorial-dots i").forEach((dot, index) => {
     dot.classList.toggle("active", index <= step);
@@ -500,17 +506,7 @@ function updateTutorialCard(step) {
 }
 
 function advanceTutorial() {
-  if (GOAL !== 8) return;
-  const firstRail = getRailSum(0);
-  const secondRail = getRailSum(1);
-
-  if (tutorialStepIndex === 0 && score > 0) {
-    updateTutorialCard(1);
-  } else if (tutorialStepIndex === 1 && firstRail === 4) {
-    updateTutorialCard(2);
-  } else if (tutorialStepIndex === 2 && secondRail === 4) {
-    updateTutorialCard(2);
-  }
+  if (!tutorialActive || GOAL !== 8) return;
 }
 
 function getRailSum(railIndex) {
@@ -694,6 +690,7 @@ function resetGame() {
   goalEl.textContent = String(GOAL);
   restartButton.hidden = true;
   tutorialStepIndex = 0;
+  tutorialActive = GOAL === 8;
   if (GOAL === 8) {
     updateTutorialCard(0);
     showMessage("WELCOME TO THE BEGINNER VOYAGE", 1600);
@@ -713,6 +710,7 @@ function openMenu() {
   menuSoundButton.hidden = false;
   controlsHint.hidden = true;
   tutorialCard.hidden = true;
+  tutorialActive = false;
 }
 
 function startGame() {
@@ -908,6 +906,23 @@ playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
 restartButton.addEventListener("click", startGame);
 
+nextTutorial.addEventListener("click", () => {
+  if (!tutorialActive) return;
+  if (tutorialStepIndex < 2) {
+    updateTutorialCard(tutorialStepIndex + 1);
+  } else {
+    tutorialActive = false;
+    tutorialCard.hidden = true;
+    showMessage("BEGIN YOUR VOYAGE!", 1400);
+  }
+});
+
+skipTutorial.addEventListener("click", () => {
+  tutorialActive = false;
+  tutorialCard.hidden = true;
+  showMessage("TUTORIAL SKIPPED", 1200);
+});
+
 levelsButton.addEventListener("click", () => {
   levelsPanel.hidden = false;
   playTone(360);
@@ -930,6 +945,8 @@ document.querySelectorAll(".level-button").forEach((button) => {
     button.classList.add("selected");
     GOAL = Number(button.dataset.level);
     selectedLevelName = button.dataset.name;
+    tutorialActive = GOAL === 8;
+    if (GOAL !== 8) tutorialCard.hidden = true;
     playTone(420);
     levelsPanel.hidden = true;
   });

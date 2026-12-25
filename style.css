@@ -658,6 +658,34 @@ kbd {
   line-height: 1.55;
 }
 
+.tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.tutorial-button {
+  min-width: 72px;
+  height: 34px;
+  border: 1px solid rgba(224, 244, 239, 0.42);
+  color: #edf7ef;
+  background: rgba(61, 119, 126, 0.92);
+  cursor: pointer;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.tutorial-button.secondary {
+  color: #bdd3d0;
+  background: transparent;
+}
+
+.tutorial-button:hover {
+  filter: brightness(1.12);
+}
+
 @media (max-width: 620px) {
   .brand {
     min-width: 130px;
