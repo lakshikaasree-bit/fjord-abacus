@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#091b2b" />
+    <title>Fjord Abacus</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Fjord Abacus game">
+      <canvas id="game" aria-label="A frozen fjord abacus game"></canvas>
+      <div class="hud" aria-live="polite">
+        <section class="brand">
+          <span class="brand-mark" aria-hidden="true">◆</span>
+          <div>
+            <p>FJORD</p>
+            <strong>ABACUS</strong>
+          </div>
+        </section>
+        <section class="score-card">
+          <span>SCORE</span>
+          <strong id="score">000</strong>
+        </section>
+        <section class="goal-card">
+          <span>GOAL</span>
+          <strong id="goal">24</strong>
+        </section>
+      </div>
+      <button id="soundButton" class="sound-button" type="button" aria-label="Toggle sound">
+        <span aria-hidden="true">♪</span>
+      </button>
+      <div id="message" class="message" role="status"></div>
+      <button id="restartButton" class="restart-button" type="button" hidden>NEW VOYAGE</button>
+    </main>
+    <script src="script.js"></script>
+  </body>
+</html>
