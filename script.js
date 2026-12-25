@@ -601,6 +601,14 @@ canvas.addEventListener("pointermove", (event) => {
   const rect = canvas.getBoundingClientRect();
   pointerX = (event.clientX - rect.left) / rect.width;
   pointerY = (event.clientY - rect.top) / rect.height;
+  if (draggingBead) {
+    const geometry = getAbacusGeometry();
+    const x = event.clientX - rect.left;
+    draggingBead.x = Math.max(
+      geometry.railLeft + 20,
+      Math.min(geometry.railRight - 20, x - dragOffsetX)
+    );
+  }
 });
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -609,46 +617,61 @@ canvas.addEventListener("pointerdown", (event) => {
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
 
-  const boxW = Math.max(300, Math.min(620, width * 0.68));
-  const boxH = Math.max(180, Math.min(300, height * 0.36));
-  const left = width * 0.5 - boxW / 2;
-  const top = height * (height < 600 ? 0.71 : 0.73) - boxH / 2;
+  const hit = beads.find((bead) => {
+    const distance = Math.hypot(bead.x - x, bead.y - y);
+    return distance <= bead.r + 8;
+  });
 
-  if (x < left || x > left + boxW || y < top || y > top + boxH) {
+  if (!hit) {
     ripples.push({ x, y, age: 0 });
     playTone(180);
-    showMessage("PLACE A BEAD ON THE ABACUS");
+    showMessage("MOVE A BEAD ALONG ITS RAIL");
     return;
   }
 
-  score += 1;
-  if (score > GOAL) score = GOAL;
-  scoreEl.textContent = String(score).padStart(3, "0");
+  draggingBead = hit;
+  draggingBead.dragStartX = x;
+  draggingBead.dragMoved = false;
+  dragOffsetX = x - hit.x;
+  canvas.setPointerCapture(event.pointerId);
+});
 
-  const localX = ((x - left - 35) / (boxW - 70));
-  const rod = Math.max(0, Math.min(7, Math.round(localX * 7)));
-  const rodX = left + 35 + rod * ((boxW - 70) / 7);
-  const beadY = top + boxH - 54 - ((score - 1) % 4) * 24;
-  beads.push({
-    x: rodX,
-    y: beadY,
-    r: Math.max(12, Math.min(21, boxW / 29)),
-    color: beadColors[rod % beadColors.length],
-    vx: (Math.random() - 0.5) * 12,
-    vy: -10,
-    dead: false
-  });
-  ripples.push({ x: rodX, y: beadY, age: 0 });
-  playTone(320 + score * 12);
+function releaseBead(event) {
+  if (!draggingBead) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const geometry = getAbacusGeometry();
+  const moved = Math.abs(x - draggingBead.dragStartX) > 7;
+
+  if (moved) {
+    draggingBead.active = x >= geometry.left + geometry.boxW * 0.5;
+  } else {
+    draggingBead.active = !draggingBead.active;
+  }
+
+  ripples.push({ x: draggingBead.x, y: draggingBead.y, age: 0 });
+  score = beads.reduce((total, bead) => total + (bead.active ? bead.value : 0), 0);
+  scoreEl.textContent = String(score).padStart(3, "0");
+  playTone(320 + score * 8);
 
   if (score === GOAL) {
     won = true;
     showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
     restartButton.hidden = false;
-  } else if (score === 12) {
+  } else if (score > GOAL) {
+    showMessage(`TOTAL ${score} — MOVE BEADS BACK`);
+  } else if (score === Math.floor(GOAL / 2)) {
     showMessage("HALFWAY HOME");
   }
-});
+
+  draggingBead = null;
+  if (canvas.hasPointerCapture && canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+}
+
+canvas.addEventListener("pointerup", releaseBead);
+canvas.addEventListener("pointercancel", releaseBead);
 
 playButton.addEventListener("click", startGame);
 backButton.addEventListener("click", openMenu);
@@ -694,5 +717,6 @@ window.addEventListener("resize", resize);
 
 resize();
 openMenu();
+initializeAbacusBeads();
 document.querySelector('[data-level="24"]').classList.add("selected");
 requestAnimationFrame(frame);
