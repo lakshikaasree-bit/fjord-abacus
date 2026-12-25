@@ -37,6 +37,11 @@ let ripples = [];
 let pointerX = 0.5;
 let pointerY = 0.5;
 let sceneTime = 0;
+let draggingBead = null;
+let dragOffsetX = 0;
+
+const railValues = [1, 2, 5, 10, 20];
+const railBeadCounts = [4, 4, 3, 2, 1];
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -377,29 +382,23 @@ function drawAbacus() {
   px(left - 14, top - 14, boxW + 28, 28, "#1d4b57");
   px(left - 14, top + boxH - 14, boxW + 28, 28, "#1d4b57");
 
-  const rods = 8;
-  const rodGap = (boxW - 70) / (rods - 1);
-  for (let i = 0; i < rods; i++) {
-    const x = left + 35 + i * rodGap;
-    px(x - 4, top + 24, 8, boxH - 48, "#6a8178");
-    px(x - 2, top + 24, 2, boxH - 48, "#edf0d2");
-  }
+  const beadSize = Math.max(15, Math.min(26, boxW / 24));
+  const railGap = (boxH - 70) / (railValues.length - 1);
+  railValues.forEach((value, railIndex) => {
+    const y = top + 35 + railIndex * railGap;
+    px(left + 28, y - 4, boxW - 56, 8, "#6a8178");
+    px(left + 28, y - 2, boxW - 56, 2, "#edf0d2");
 
-  const beadSize = Math.max(24, Math.min(42, boxW / 18));
-  const slots = 4;
-  const gap = (boxW - 70) / (rods - 1);
-  for (let i = 0; i < rods; i++) {
-    const count = i < 4 ? i : rods - i;
-    const x = left + 35 + i * gap;
-    for (let j = 0; j < slots; j++) {
-      const y = top + 48 + j * ((boxH - 96) / (slots - 1));
-      const active = j < count;
-      const color = active ? beadColors[i % beadColors.length] : "#d8dcc1";
-      drawBead(x, y, beadSize, color, active);
-    }
-  }
+    ctx.fillStyle = "#ecf4e7";
+    ctx.font = `900 ${Math.max(9, beadSize * 0.48)}px Trebuchet MS`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(value).padStart(2, "0"), left - 4, y);
 
-  beads.forEach((bead) => drawBead(bead.x, bead.y, bead.r, bead.color, true));
+    ctx.textAlign = "center";
+  });
+
+  beads.forEach((bead) => drawBead(bead.x, bead.y, bead.r, bead.color, bead.active));
   return { left, top, right: left + boxW, bottom: top + boxH, cx, cy, boxW, boxH, beadSize };
 }
 
@@ -427,6 +426,52 @@ function drawBead(x, y, r, color, active) {
   ctx.fillStyle = active ? "rgba(255, 255, 218, 0.55)" : "rgba(255,255,255,0.18)";
   ctx.fillRect(-r * 0.42, -r * 0.48, r * 0.5, r * 0.16);
   ctx.restore();
+}
+
+function getAbacusGeometry() {
+  const boxW = Math.max(300, Math.min(620, width * 0.68));
+  const boxH = Math.max(180, Math.min(300, height * 0.36));
+  const left = width * 0.5 - boxW / 2;
+  const top = height * (height < 600 ? 0.71 : 0.73) - boxH / 2;
+  const beadSize = Math.max(15, Math.min(26, boxW / 24));
+  const railGap = (boxH - 70) / (railValues.length - 1);
+  const railLeft = left + 28;
+  const railRight = left + boxW - 28;
+  return { boxW, boxH, left, top, beadSize, railGap, railLeft, railRight };
+}
+
+function getBeadTarget(bead) {
+  const geometry = getAbacusGeometry();
+  const railIndex = bead.rail;
+  const y = geometry.top + 35 + railIndex * geometry.railGap;
+  const x = bead.active
+    ? geometry.railRight - 28 - bead.slot * geometry.beadSize * 1.25
+    : geometry.railLeft + 28 + bead.slot * geometry.beadSize * 1.25;
+  return { x, y };
+}
+
+function initializeAbacusBeads() {
+  beads = [];
+  railValues.forEach((value, railIndex) => {
+    const count = railBeadCounts[railIndex];
+    for (let slot = 0; slot < count; slot++) {
+      const bead = {
+        rail: railIndex,
+        slot,
+        value,
+        active: false,
+        r: 0,
+        x: 0,
+        y: 0,
+        color: beadColors[railIndex % beadColors.length]
+      };
+      const target = getBeadTarget(bead);
+      bead.r = getAbacusGeometry().beadSize;
+      bead.x = target.x;
+      bead.y = target.y;
+      beads.push(bead);
+    }
+  });
 }
 
 function drawSnow(dt) {
@@ -458,14 +503,13 @@ function drawRipples(dt) {
 }
 
 function updateBeadPositions() {
-  beads = beads.filter((bead) => !bead.dead);
   for (const bead of beads) {
-    bead.vy += 900 * 0.016;
-    bead.x += bead.vx * 0.016;
-    bead.y += bead.vy * 0.016;
-    if (bead.y > height * 0.9) {
-      bead.dead = true;
+    if (draggingBead !== bead) {
+      const target = getBeadTarget(bead);
+      bead.x += (target.x - bead.x) * 0.18;
+      bead.y += (target.y - bead.y) * 0.18;
     }
+    bead.r += (getAbacusGeometry().beadSize - bead.r) * 0.18;
   }
 }
 
@@ -512,8 +556,9 @@ function playTone(frequency = 440) {
 function resetGame() {
   score = 0;
   won = false;
-  beads = [];
+  draggingBead = null;
   ripples = [];
+  initializeAbacusBeads();
   scoreEl.textContent = "000";
   goalEl.textContent = String(GOAL);
   restartButton.hidden = true;
