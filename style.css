@@ -62,6 +62,19 @@ body {
   display: none !important;
 }
 
+.menu-overlay,
+.dialog-panel,
+.completion-overlay,
+.tutorial-card,
+.lane-progress,
+.column-summary,
+.controls-hint {
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease,
+    filter 240ms ease;
+}
+
 #game {
   display: block;
   width: 100%;

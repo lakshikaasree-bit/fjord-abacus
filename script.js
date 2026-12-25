@@ -971,8 +971,9 @@ function initializeAbacusBeads() {
 function drawSnow(dt) {
   ctx.fillStyle = "#edf5e8";
   for (const flake of snow) {
-    flake.y += flake.speed * dt;
-    flake.x += Math.sin(flake.y * 0.012) * 5 * dt;
+    const drift = gamePaused ? 0 : 1;
+    flake.y += flake.speed * dt * drift;
+    flake.x += Math.sin(flake.y * 0.012) * 5 * dt * drift;
     if (flake.y > height + 4) {
       flake.y = -4;
       flake.x = Math.random() * width;
@@ -1329,7 +1330,7 @@ function moveSelectedBeadKeyboard(active) {
   ripples.push({ x: bead.x, y: bead.y, age: 0 });
   score = updateScore();
   advanceTutorial();
-  playTone(320 + score * 8);
+  playSound("bead");
 
   const allBalanced = isPuzzleBalanced();
   if (score === GOAL && allBalanced) {
@@ -1363,7 +1364,7 @@ window.addEventListener("keydown", (event) => {
         ? selectedRail === 0 ? 3 : selectedRail === 1 ? 3 : 1
         : railBeadCounts[selectedRail]) - 1
     );
-    playTone(280);
+    playSound("lane");
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     if (GOAL === 24) {
       selectedLane = selectedLane === 0 ? 1 : 0;
@@ -1373,7 +1374,7 @@ window.addEventListener("keydown", (event) => {
       selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
         railBeadCounts[selectedRail];
     }
-    playTone(300);
+    playSound("lane");
   } else if (event.key === " ") {
     const bead = beads.find((item) =>
       item.rail === selectedRail &&
@@ -1405,6 +1406,7 @@ pauseButton.addEventListener("click", () => {
   gamePaused = !gamePaused;
   pauseIcon.textContent = gamePaused ? "▶" : "Ⅱ";
   pauseButton.setAttribute("aria-label", gamePaused ? "Resume game" : "Pause game");
+  playSound("pause");
   showMessage(gamePaused ? "VOYAGE PAUSED" : "VOYAGE RESUMED", 1100);
 });
 
@@ -1436,12 +1438,12 @@ skipTutorial.addEventListener("click", () => {
 
 levelsButton.addEventListener("click", () => {
   levelsPanel.hidden = false;
-  playTone(360);
+  playSound("button");
 });
 
 instructionsButton.addEventListener("click", () => {
   instructionsPanel.hidden = false;
-  playTone(360);
+  playSound("button");
 });
 
 document.querySelectorAll("[data-close]").forEach((button) => {
@@ -1458,7 +1460,7 @@ document.querySelectorAll(".level-button").forEach((button) => {
     selectedLevelName = button.dataset.name;
     tutorialActive = GOAL === 8;
     if (GOAL !== 8) tutorialCard.hidden = true;
-    playTone(420);
+    playSound("button");
     levelsPanel.hidden = true;
   });
 });
@@ -1485,7 +1487,7 @@ frictionButton.addEventListener("click", () => {
     bead.vx = 0;
     bead.vy = 0;
   }
-  playTone(zeroMode ? 520 : 260);
+  playSound("switch");
   showMessage(zeroMode ? "ZERO-FRICTION ROOM" : "HIGH-FRICTION ROOM", 1300);
 });
 
