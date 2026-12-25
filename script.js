@@ -81,6 +81,7 @@ let remainingTime = 90;
 let timerRunning = false;
 let gamePaused = false;
 let gameOver = false;
+let icebergPhase = 0;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -460,6 +461,7 @@ function drawAbacus() {
         ctx.fillText(`${columnSum}/${target}`, statusX + statusWidth / 2, y + 10);
       });
     });
+    drawMovingIcebergs();
   } else {
   railValues.forEach((value, railIndex) => {
     const y = top + 35 + railIndex * railGap;
@@ -707,6 +709,64 @@ function getSlotPosition(bead, side, slot) {
       : geometry.railLeft + 32 + slot * spacing;
     return { x, y };
   }
+
+  function getMovingIcebergs() {
+    if (GOAL !== 24) return [];
+    const geometry = getAbacusGeometry();
+    const cycle = (sceneTime * 0.00018) % 1;
+    return [
+      {
+        lane: 0,
+        x: geometry.railLeft + (geometry.railRight - geometry.railLeft) * (0.24 + cycle * 0.52),
+        y: geometry.top + 32 + geometry.boxH * 0.25,
+        radius: 16
+      },
+      {
+        lane: 1,
+        x: geometry.railRight - (geometry.railRight - geometry.railLeft) * (0.24 + cycle * 0.52),
+        y: geometry.top + 32 + geometry.boxH * 0.75,
+        radius: 16
+      }
+    ];
+  }
+
+  function isRouteBlocked(bead, side, x, y) {
+    if (GOAL !== 24) return false;
+    const lane = typeof bead.lane === "number" ? bead.lane : 0;
+    return getMovingIcebergs().some((iceberg) =>
+      iceberg.lane === lane &&
+      Math.hypot(iceberg.x - x, iceberg.y - y) < iceberg.radius + bead.r * 0.45
+    );
+  }
+
+  function drawMovingIcebergs() {
+    getMovingIcebergs().forEach((iceberg) => {
+      ctx.save();
+      ctx.translate(iceberg.x, iceberg.y);
+      ctx.fillStyle = "rgba(181, 220, 224, 0.82)";
+      ctx.beginPath();
+      ctx.moveTo(-20, 8);
+      ctx.lineTo(-14, -12);
+      ctx.lineTo(-4, -20);
+      ctx.lineTo(12, -11);
+      ctx.lineTo(21, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#edf8f3";
+      ctx.beginPath();
+      ctx.moveTo(-4, -20);
+      ctx.lineTo(5, -9);
+      ctx.lineTo(12, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(213, 239, 235, 0.48)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, iceberg.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
   const y = geometry.top + 35 + bead.rail * geometry.railGap;
   const spacing = geometry.beadSize * 1.35;
   const x = side
@@ -725,6 +785,12 @@ function isSlotOccupied(bead, side, slot) {
   );
 }
 
+function isSlotBlocked(bead, side, slot) {
+  if (GOAL !== 24) return false;
+  const position = getSlotPosition(bead, side, slot);
+  return isRouteBlocked(bead, side, position.x, position.y);
+}
+
 function findNearestFreeSlot(bead, side, x) {
   const count = GOAL === 24
     ? (bead.rail === 0 ? 3 : bead.rail === 1 ? 3 : 1)
@@ -734,6 +800,7 @@ function findNearestFreeSlot(bead, side, x) {
 
   for (let slot = 0; slot < count; slot++) {
     if (isSlotOccupied(bead, side, slot)) continue;
+    if (isSlotBlocked(bead, side, slot)) continue;
     const position = getSlotPosition(bead, side, slot);
     const distance = Math.abs(position.x - x);
     if (distance < nearestDistance) {
