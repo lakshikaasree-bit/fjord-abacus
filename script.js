@@ -50,6 +50,10 @@ let GOAL = 24;
 let selectedLevelName = "North Passage";
 let gameStarted = false;
 let columnTargets = [4, 0, 10, 10, 0];
+let laneTargets = [
+  [3, 4, 5],
+  [1, 6, 5]
+];
 let messageTimer = 0;
 let lastTime = 0;
 let snow = [];
@@ -542,6 +546,10 @@ function setColumnTargets() {
     columnTargets = [4, 4, 0, 0, 0];
   } else if (GOAL === 24) {
     columnTargets = [4, 0, 10, 10, 0];
+    laneTargets = [
+      [3, 4, 5],
+      [1, 6, 5]
+    ];
   } else {
     columnTargets = [0, 0, 0, 20, 20];
   }
@@ -613,8 +621,9 @@ function advanceTutorial() {
   if (!tutorialActive || GOAL !== 8) return;
 }
 
-function getRailSum(railIndex) {
+function getRailSum(railIndex, laneIndex) {
   return beads.reduce((total, bead) => {
+    if (typeof laneIndex === "number" && bead.lane !== laneIndex) return total;
     if (bead.rail !== railIndex) return total;
     if (bead === draggingBead && typeof draggingBead.previewActive === "boolean") {
       return total + (draggingBead.previewActive ? bead.value : 0);
