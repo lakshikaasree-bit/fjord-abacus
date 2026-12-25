@@ -243,6 +243,61 @@ body {
   font-weight: 900;
 }
 
+.lane-progress {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 3vw, 36px);
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+  padding: 5px;
+  border: 1px solid rgba(224, 244, 239, 0.28);
+  background: rgba(8, 32, 48, 0.78);
+  backdrop-filter: blur(7px);
+}
+
+.lane-progress-button {
+  min-width: 116px;
+  height: 48px;
+  border: 1px solid rgba(224, 244, 239, 0.22);
+  color: #c7dcda;
+  background: rgba(19, 63, 75, 0.72);
+  cursor: pointer;
+  text-align: center;
+  transition: 160ms ease;
+}
+
+.lane-progress-button span,
+.lane-progress-button strong {
+  display: block;
+  line-height: 1.25;
+}
+
+.lane-progress-button span {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.lane-progress-button strong {
+  margin-top: 3px;
+  color: #edf7ef;
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+}
+
+.lane-progress-button.active {
+  border-color: rgba(221, 245, 238, 0.68);
+  background: rgba(69, 125, 130, 0.92);
+  box-shadow: 0 0 16px rgba(172, 227, 220, 0.12);
+}
+
+.lane-progress-button.correct {
+  border-color: rgba(157, 224, 193, 0.78);
+  background: rgba(69, 137, 112, 0.92);
+}
+
 .completion-overlay {
   position: absolute;
   inset: 0;

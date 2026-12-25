@@ -37,6 +37,11 @@ const completeScore = document.getElementById("completeScore");
 const completeTitle = document.getElementById("completeTitle");
 const playAgainButton = document.getElementById("playAgainButton");
 const nextLevelButton = document.getElementById("nextLevelButton");
+const laneProgress = document.getElementById("laneProgress");
+const laneAButton = document.getElementById("laneAButton");
+const laneBButton = document.getElementById("laneBButton");
+const laneASum = document.getElementById("laneASum");
+const laneBSum = document.getElementById("laneBSum");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -744,7 +749,49 @@ function findNearestFreeSlot(bead, side, x) {
 function updateScore() {
   score = beads.reduce((total, bead) => total + (bead.active ? bead.value : 0), 0);
   scoreEl.textContent = String(score).padStart(3, "0");
+  updateLaneProgress();
   return score;
+}
+
+function getLaneSum(laneIndex) {
+  return beads.reduce((total, bead) =>
+    total + (
+      bead.lane === laneIndex && bead.active
+        ? bead.value
+        : 0
+    ), 0);
+}
+
+function isLaneBalanced(laneIndex) {
+  return laneTargets[laneIndex].every((target, railIndex) =>
+    getRailSum(railIndex, laneIndex) === target
+  );
+}
+
+function updateLaneProgress() {
+  if (GOAL !== 24) {
+    laneProgress.hidden = true;
+    return;
+  }
+
+  laneProgress.hidden = false;
+  const laneAScore = getLaneSum(0);
+  const laneBScore = getLaneSum(1);
+  laneASum.textContent = `${laneAScore} / 12`;
+  laneBSum.textContent = `${laneBScore} / 12`;
+  laneAButton.classList.toggle("active", selectedLane === 0);
+  laneBButton.classList.toggle("active", selectedLane === 1);
+  laneAButton.classList.toggle("correct", isLaneBalanced(0));
+  laneBButton.classList.toggle("correct", isLaneBalanced(1));
+}
+
+function switchLane(laneIndex) {
+  if (GOAL !== 24) return;
+  selectedLane = laneIndex;
+  selectedSlot = Math.min(selectedSlot, 2);
+  updateLaneProgress();
+  playTone(laneIndex === 0 ? 300 : 360);
+  showMessage(laneIndex === 0 ? "LANE A SELECTED" : "LANE B SELECTED", 900);
 }
 
 function isPuzzleBalanced() {
@@ -944,6 +991,7 @@ function resetGame() {
   ripples = [];
   setColumnTargets();
   initializeAbacusBeads();
+  updateLaneProgress();
   scoreEl.textContent = "000";
   goalEl.textContent = String(GOAL);
   restartButton.hidden = true;
@@ -973,6 +1021,7 @@ function openMenu() {
   tutorialCard.hidden = true;
   tutorialActive = false;
   pauseButton.hidden = true;
+  laneProgress.hidden = true;
   levelComplete.hidden = true;
 }
 
@@ -1063,6 +1112,7 @@ canvas.addEventListener("pointerdown", (event) => {
   selectedRail = hit.rail;
   selectedSlot = hit.slot;
   selectedLane = typeof hit.lane === "number" ? hit.lane : 0;
+  updateLaneProgress();
   canvas.setPointerCapture(event.pointerId);
 });
 
@@ -1170,6 +1220,7 @@ window.addEventListener("keydown", (event) => {
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     if (GOAL === 24) {
       selectedLane = selectedLane === 0 ? 1 : 0;
+      updateLaneProgress();
     } else {
       const direction = event.key === "ArrowUp" ? -1 : 1;
       selectedSlot = (selectedSlot + direction + railBeadCounts[selectedRail]) %
@@ -1267,6 +1318,9 @@ document.querySelectorAll(".level-button").forEach((button) => {
 
 menuToggleSound.addEventListener("click", () => setSound(!soundOn));
 menuSoundButton.addEventListener("click", () => setSound(!soundOn));
+
+laneAButton.addEventListener("click", () => switchLane(0));
+laneBButton.addEventListener("click", () => switchLane(1));
 
 frictionButton.addEventListener("click", () => {
   frictionMode = frictionMode === "high" ? "zero" : "high";

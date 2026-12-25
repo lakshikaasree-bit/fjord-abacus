@@ -38,6 +38,16 @@
       <button id="pauseButton" class="pause-button" type="button" aria-label="Pause game" hidden>
         <span id="pauseIcon" aria-hidden="true">Ⅱ</span>
       </button>
+      <div id="laneProgress" class="lane-progress" aria-label="Lane progress" hidden>
+        <button id="laneAButton" class="lane-progress-button active" type="button" data-lane="0">
+          <span>LANE A</span>
+          <strong id="laneASum">0 / 12</strong>
+        </button>
+        <button id="laneBButton" class="lane-progress-button" type="button" data-lane="1">
+          <span>LANE B</span>
+          <strong id="laneBSum">0 / 12</strong>
+        </button>
+      </div>
       <button id="menuSoundButton" class="corner-sound" type="button" aria-label="Turn sound off">
         <span aria-hidden="true">SOUND ON</span>
       </button>
