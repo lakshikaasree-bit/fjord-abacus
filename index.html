@@ -31,6 +31,16 @@
         <span aria-hidden="true">SOUND ON</span>
       </button>
       <div id="message" class="message" role="status"></div>
+      <aside id="tutorialCard" class="tutorial-card" aria-live="polite" hidden>
+        <div class="tutorial-heading">
+          <span id="tutorialStep">STEP 1 OF 3</span>
+          <div class="tutorial-dots" aria-hidden="true">
+            <i class="active"></i><i></i><i></i>
+          </div>
+        </div>
+        <strong id="tutorialTitle">Move a bead</strong>
+        <p id="tutorialText">Drag one bead from the left side to the right.</p>
+      </aside>
       <div id="controlsHint" class="controls-hint" aria-label="Game controls" hidden>
         <span><kbd>←</kbd><kbd>→</kbd> COLUMN</span>
         <span><kbd>↑</kbd><kbd>↓</kbd> BEAD</span>
@@ -80,8 +90,8 @@
           <div class="level-grid">
             <button class="level-button" type="button" data-level="8" data-name="Still Fjord">
               <span>01</span>
-              <strong>STILL FJORD</strong>
-              <small>GOAL 8</small>
+              <strong>BEGINNER TUTORIAL</strong>
+              <small>STILL FJORD · GOAL 8</small>
             </button>
             <button class="level-button" type="button" data-level="24" data-name="North Passage">
               <span>02</span>
@@ -106,6 +116,7 @@
             <li><span>1</span><p><strong>Choose a level</strong><br />Set your counting goal before departure.</p></li>
             <li><span>2</span><p><strong>Touch the abacus</strong><br />Select the frozen beads to count.</p></li>
             <li><span>3</span><p><strong>Reach the goal</strong><br />Complete the voyage at the target score.</p></li>
+            <li><span>★</span><p><strong>Level 1 tutorial</strong><br />Balance 4 on the 1-column and 4 on the 2-column.</p></li>
           </ol>
         </div>
       </section>

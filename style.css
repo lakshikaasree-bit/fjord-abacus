@@ -602,6 +602,62 @@ kbd {
   font-size: 13px;
 }
 
+.tutorial-card {
+  position: absolute;
+  left: clamp(16px, 4vw, 52px);
+  bottom: clamp(74px, 10vw, 108px);
+  z-index: 5;
+  width: min(290px, calc(100% - 32px));
+  padding: 14px 16px 15px;
+  border: 1px solid rgba(224, 244, 239, 0.42);
+  color: #edf7ef;
+  background: rgba(11, 48, 65, 0.92);
+  box-shadow: 0 12px 28px rgba(3, 20, 32, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.tutorial-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  color: #b9d7d4;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.tutorial-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.tutorial-dots i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid #a9ceca;
+  border-radius: 50%;
+}
+
+.tutorial-dots i.active {
+  background: #d8eee8;
+  box-shadow: 0 0 8px rgba(216, 238, 232, 0.55);
+}
+
+.tutorial-card strong {
+  display: block;
+  margin-bottom: 5px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+}
+
+.tutorial-card p {
+  margin: 0;
+  color: #c7dcda;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
 @media (max-width: 620px) {
   .brand {
     min-width: 130px;

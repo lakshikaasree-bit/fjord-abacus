@@ -18,6 +18,10 @@ const menuToggleSound = document.getElementById("menuToggleSound");
 const menuSoundButton = document.getElementById("menuSoundButton");
 const soundLabel = document.getElementById("soundLabel");
 const controlsHint = document.getElementById("controlsHint");
+const tutorialCard = document.getElementById("tutorialCard");
+const tutorialStep = document.getElementById("tutorialStep");
+const tutorialTitle = document.getElementById("tutorialTitle");
+const tutorialText = document.getElementById("tutorialText");
 
 const beadColors = ["#e6c96f", "#d77d57", "#75b3a7", "#9caed1", "#d7a7a0"];
 
@@ -43,6 +47,7 @@ let draggingBead = null;
 let dragOffsetX = 0;
 let selectedRail = 0;
 let selectedSlot = 0;
+let tutorialStepIndex = 0;
 
 const railValues = [1, 2, 5, 10, 20];
 const railBeadCounts = [4, 4, 3, 2, 1];
@@ -472,6 +477,42 @@ function setColumnTargets() {
   }
 }
 
+function updateTutorialCard(step) {
+  if (GOAL !== 8) {
+    tutorialCard.hidden = true;
+    return;
+  }
+
+  tutorialStepIndex = step;
+  tutorialCard.hidden = false;
+  const steps = [
+    ["Move a bead", "Drag one bead from the left side to the right."],
+    ["Balance column one", "Make the 1-column read 4/4 by moving four beads."],
+    ["Balance column two", "Make the 2-column read 4/4 by moving two beads."]
+  ];
+  tutorialStep.textContent = `STEP ${step + 1} OF 3`;
+  tutorialTitle.textContent = steps[step][0];
+  tutorialText.textContent = steps[step][1];
+
+  tutorialCard.querySelectorAll(".tutorial-dots i").forEach((dot, index) => {
+    dot.classList.toggle("active", index <= step);
+  });
+}
+
+function advanceTutorial() {
+  if (GOAL !== 8) return;
+  const firstRail = getRailSum(0);
+  const secondRail = getRailSum(1);
+
+  if (tutorialStepIndex === 0 && score > 0) {
+    updateTutorialCard(1);
+  } else if (tutorialStepIndex === 1 && firstRail === 4) {
+    updateTutorialCard(2);
+  } else if (tutorialStepIndex === 2 && secondRail === 4) {
+    updateTutorialCard(2);
+  }
+}
+
 function getRailSum(railIndex) {
   return beads.reduce((total, bead) => {
     if (bead.rail !== railIndex) return total;
@@ -652,7 +693,14 @@ function resetGame() {
   scoreEl.textContent = "000";
   goalEl.textContent = String(GOAL);
   restartButton.hidden = true;
-  showMessage("COUNT THE NORTHERN BEADS");
+  tutorialStepIndex = 0;
+  if (GOAL === 8) {
+    updateTutorialCard(0);
+    showMessage("WELCOME TO THE BEGINNER VOYAGE", 1600);
+  } else {
+    tutorialCard.hidden = true;
+    showMessage("COUNT THE NORTHERN BEADS");
+  }
 }
 
 function openMenu() {
@@ -664,6 +712,7 @@ function openMenu() {
   messageEl.classList.remove("visible");
   menuSoundButton.hidden = false;
   controlsHint.hidden = true;
+  tutorialCard.hidden = true;
 }
 
 function startGame() {
@@ -770,12 +819,14 @@ function releaseBead(event) {
 
   ripples.push({ x: draggingBead.x, y: draggingBead.y, age: 0 });
   score = updateScore();
+  advanceTutorial();
   playTone(320 + score * 8);
 
   const allBalanced = railValues.every((_, railIndex) => getRailSum(railIndex) === columnTargets[railIndex]);
 
   if (score === GOAL && allBalanced) {
     won = true;
+    tutorialCard.hidden = true;
     showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
     restartButton.hidden = false;
   } else if (score === GOAL) {
@@ -808,6 +859,7 @@ function moveSelectedBeadKeyboard(active) {
   selectedSlot = bead.slot;
   ripples.push({ x: bead.x, y: bead.y, age: 0 });
   score = updateScore();
+  advanceTutorial();
   playTone(320 + score * 8);
 
   const allBalanced = railValues.every((_, railIndex) =>
@@ -815,6 +867,7 @@ function moveSelectedBeadKeyboard(active) {
   );
   if (score === GOAL && allBalanced) {
     won = true;
+    tutorialCard.hidden = true;
     showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
     restartButton.hidden = false;
   } else if (score === GOAL) {
