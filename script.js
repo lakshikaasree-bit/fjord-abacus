@@ -632,7 +632,7 @@ function showLevelComplete() {
   completeScore.textContent = String(score).padStart(3, "0");
   nextLevelButton.textContent = GOAL === 40 ? "MENU" : "NEXT LEVEL";
   levelComplete.hidden = false;
-  playTone(660);
+  playSound("complete");
 }
 
 function updateTimerDisplay() {
@@ -894,7 +894,7 @@ function switchLane(laneIndex) {
   selectedSlot = Math.min(selectedSlot, 2);
   updateLaneProgress();
   updateColumnSummary();
-  playTone(laneIndex === 0 ? 300 : 360);
+  playSound("lane");
   showMessage(laneIndex === 0 ? "LANE A SELECTED" : "LANE B SELECTED", 900);
 }
 
@@ -1041,6 +1041,7 @@ function frame(time) {
       draggingBead = null;
       updateTimerDisplay();
       showMessage("TIME EXPIRED — VOYAGE FAILED", 3000);
+      playSound("gameOver");
       restartButton.hidden = false;
     }
   }
@@ -1060,23 +1061,62 @@ function showMessage(text, duration = 1100) {
   messageTimer = setTimeout(() => messageEl.classList.remove("visible"), duration);
 }
 
-function playTone(frequency = 440) {
-  if (!soundOn) return;
+let audioContext = null;
+
+function getAudioContext() {
+  if (!soundOn) return null;
   try {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
-    const audio = new AudioContext();
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.07, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.14);
-    oscillator.connect(gain);
-    gain.connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(audio.currentTime + 0.14);
+    if (!audioContext) audioContext = new AudioContext();
+    if (audioContext.state === "suspended") audioContext.resume();
+    return audioContext;
   } catch (_) {
     soundOn = false;
+    setSound(false);
+    return null;
+  }
+}
+
+function playTone(frequency = 440, duration = 0.12, type = "sine", volume = 0.055, delay = 0) {
+  const audio = getAudioContext();
+  if (!audio) return;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  const start = audio.currentTime + delay;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(audio.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+}
+
+function playSound(kind) {
+  if (!soundOn) return;
+  if (kind === "button") {
+    playTone(330, 0.08, "triangle", 0.04);
+  } else if (kind === "bead") {
+    playTone(520, 0.10, "sine", 0.045);
+    playTone(390, 0.08, "triangle", 0.025, 0.055);
+  } else if (kind === "lane") {
+    playTone(260, 0.08, "triangle", 0.035);
+    playTone(390, 0.10, "sine", 0.035, 0.05);
+  } else if (kind === "complete") {
+    [440, 554, 659, 880].forEach((frequency, index) => {
+      playTone(frequency, 0.24, "triangle", 0.052, index * 0.09);
+    });
+  } else if (kind === "gameOver") {
+    [220, 174, 130].forEach((frequency, index) => {
+      playTone(frequency, 0.28, "sawtooth", 0.032, index * 0.16);
+    });
+  } else if (kind === "switch") {
+    playTone(180, 0.12, "triangle", 0.025);
+    playTone(410, 0.16, "sine", 0.035, 0.07);
+  } else if (kind === "pause") {
+    playTone(310, 0.10, "triangle", 0.035);
   }
 }
 
@@ -1153,7 +1193,7 @@ function setSound(enabled) {
   menuToggleSound.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
   menuSoundButton.querySelector("span").textContent = soundOn ? "SOUND ON" : "SOUND OFF";
   menuSoundButton.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
-  if (soundOn) playTone(440);
+  if (soundOn) playSound("button");
 }
 
 canvas.addEventListener("pointermove", (event) => {
@@ -1207,7 +1247,7 @@ canvas.addEventListener("pointerdown", (event) => {
 
   if (!hit) {
     ripples.push({ x, y, age: 0 });
-    playTone(180);
+    playSound("button");
     showMessage("MOVE A BEAD ALONG ITS RAIL");
     return;
   }
@@ -1251,7 +1291,7 @@ function releaseBead(event) {
   ripples.push({ x: draggingBead.x, y: draggingBead.y, age: 0 });
   score = updateScore();
   advanceTutorial();
-  playTone(320 + score * 8);
+  playSound("bead");
 
   const allBalanced = isPuzzleBalanced();
 
