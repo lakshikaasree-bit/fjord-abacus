@@ -150,6 +150,32 @@ body {
   background: rgba(22, 70, 82, 0.84);
 }
 
+.level-card {
+  height: 62px;
+  min-width: 108px;
+  display: grid;
+  place-content: center;
+  border: 2px solid rgba(220, 245, 240, 0.28);
+  color: #edf8ee;
+  background: rgba(8, 32, 48, 0.82);
+  backdrop-filter: blur(7px);
+  text-align: center;
+}
+
+.level-card span {
+  color: #91bbb2;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.level-card strong {
+  margin-top: 4px;
+  font-family: "Courier New", monospace;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+
 .friction-button {
   height: 62px;
   min-width: 116px;

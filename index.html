@@ -18,6 +18,10 @@
             <strong>ABACUS</strong>
           </div>
         </section>
+        <section class="level-card">
+          <span>CURRENT LEVEL</span>
+          <strong id="currentLevel">LEVEL 1</strong>
+        </section>
         <section class="score-card">
           <span>SCORE</span>
           <strong id="score">000</strong>
@@ -48,6 +52,13 @@
           <strong id="laneBSum">0 / 12</strong>
         </button>
       </div>
+      <section id="columnSummary" class="column-summary" aria-label="Column sums" hidden>
+        <div class="column-summary-heading">
+          <span>COLUMN SUMS</span>
+          <small id="columnSummaryMode">CURRENT / TARGET</small>
+        </div>
+        <div id="columnSummaryRows" class="column-summary-rows"></div>
+      </section>
       <button id="menuSoundButton" class="corner-sound" type="button" aria-label="Turn sound off">
         <span aria-hidden="true">SOUND ON</span>
       </button>
