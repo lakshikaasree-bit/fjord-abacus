@@ -29,6 +29,7 @@ let soundOn = true;
 let GOAL = 24;
 let selectedLevelName = "North Passage";
 let gameStarted = false;
+let columnTargets = [4, 0, 10, 10, 0];
 let messageTimer = 0;
 let lastTime = 0;
 let snow = [];
@@ -386,14 +387,25 @@ function drawAbacus() {
   const railGap = (boxH - 70) / (railValues.length - 1);
   railValues.forEach((value, railIndex) => {
     const y = top + 35 + railIndex * railGap;
-    px(left + 28, y - 4, boxW - 56, 8, "#6a8178");
-    px(left + 28, y - 2, boxW - 56, 2, "#edf0d2");
+    px(left + 58, y - 4, boxW - 86, 8, "#6a8178");
+    px(left + 58, y - 2, boxW - 86, 2, "#edf0d2");
 
-    ctx.fillStyle = "#ecf4e7";
-    ctx.font = `900 ${Math.max(9, beadSize * 0.48)}px Trebuchet MS`;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(value).padStart(2, "0"), left - 4, y);
+    const columnSum = getRailSum(railIndex);
+    const target = columnTargets[railIndex];
+    const balanced = columnSum === target;
+    const statusWidth = 48;
+    const statusX = left + 8;
+    ctx.fillStyle = balanced ? "#75c5a1" : "#cf7d78";
+    ctx.fillRect(statusX, y - 18, statusWidth, 36);
+    ctx.strokeStyle = balanced ? "#b8e8cf" : "#e8aaa2";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(statusX, y - 18, statusWidth, 36);
+    ctx.fillStyle = "#102f3b";
+    ctx.font = `900 ${Math.max(8, beadSize * 0.42)}px "Courier New"`;
+    ctx.textAlign = "center";
+    ctx.fillText(String(value).padStart(2, "0"), statusX + statusWidth / 2, y - 5);
+    ctx.font = `900 ${Math.max(7, beadSize * 0.36)}px "Courier New"`;
+    ctx.fillText(`${columnSum}/${target}`, statusX + statusWidth / 2, y + 10);
 
     ctx.textAlign = "center";
   });
@@ -435,9 +447,29 @@ function getAbacusGeometry() {
   const top = height * (height < 600 ? 0.71 : 0.73) - boxH / 2;
   const beadSize = Math.max(15, Math.min(26, boxW / 24));
   const railGap = (boxH - 70) / (railValues.length - 1);
-  const railLeft = left + 28;
+  const railLeft = left + 58;
   const railRight = left + boxW - 28;
   return { boxW, boxH, left, top, beadSize, railGap, railLeft, railRight };
+}
+
+function setColumnTargets() {
+  if (GOAL === 8) {
+    columnTargets = [4, 4, 0, 0, 0];
+  } else if (GOAL === 24) {
+    columnTargets = [4, 0, 10, 10, 0];
+  } else {
+    columnTargets = [0, 0, 0, 20, 20];
+  }
+}
+
+function getRailSum(railIndex) {
+  return beads.reduce((total, bead) => {
+    if (bead.rail !== railIndex) return total;
+    if (bead === draggingBead && typeof draggingBead.previewActive === "boolean") {
+      return total + (draggingBead.previewActive ? bead.value : 0);
+    }
+    return total + (bead.active ? bead.value : 0);
+  }, 0);
 }
 
 function getBeadTarget(bead) {
@@ -603,6 +635,7 @@ function resetGame() {
   won = false;
   draggingBead = null;
   ripples = [];
+  setColumnTargets();
   initializeAbacusBeads();
   scoreEl.textContent = "000";
   goalEl.textContent = String(GOAL);
@@ -723,10 +756,14 @@ function releaseBead(event) {
   score = updateScore();
   playTone(320 + score * 8);
 
-  if (score === GOAL) {
+  const allBalanced = railValues.every((_, railIndex) => getRailSum(railIndex) === columnTargets[railIndex]);
+
+  if (score === GOAL && allBalanced) {
     won = true;
     showMessage(`VOYAGE COMPLETE — TOTAL ${GOAL}`, 3000);
     restartButton.hidden = false;
+  } else if (score === GOAL) {
+    showMessage("TOTAL REACHED — BALANCE EACH COLUMN");
   } else if (score > GOAL) {
     showMessage(`TOTAL ${score} — MOVE BEADS BACK`);
   } else if (score === Math.floor(GOAL / 2)) {
