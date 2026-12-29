@@ -270,7 +270,8 @@
     muted: false,
     mode: 'voyage',
     showSum: true,
-    level: 1
+    level: 1,
+    friction: 'smooth' // 'high' | 'smooth'
   };
   const LEVELS = [
     { id: 1, name: 'TUTORIAL', range: '1 - 15', desc: 'STEP-BY-STEP GUIDE', startWave: 1, durationMult: 2.4, isTutorial: true },
@@ -2711,18 +2712,40 @@
     drawPixelText(ctx, scoreStr, pad + 6, pad + 6, PALETTE.textGold, 1, 'left', '#050c16');
 
     // Streak badge next to score
+    let nextLeftX = pad + scoreW + 4;
     if (state.streak >= 2) {
       const stStr = `${state.streak}X`;
       const stW = measurePixelText(stStr, 1) + 10;
-      drawPixelPanel(pad + scoreW + 4, pad, stW, h, {
+      drawPixelPanel(nextLeftX, pad, stW, h, {
         bg: 'rgba(16, 62, 62, 0.9)',
         border: '#4de3c0',
         borderHi: '#b8ffef',
         borderDark: '#0f3636',
         shadow: false
       });
-      drawPixelText(ctx, stStr, pad + scoreW + 9, pad + 6, PALETTE.textMint, 1, 'left', '#051414');
+      drawPixelText(ctx, stStr, nextLeftX + 5, pad + 6, PALETTE.textMint, 1, 'left', '#051414');
+      nextLeftX += stW + 4;
     }
+
+    // Room Friction Mode toggle button (HIGH = slow & quick stop | SMOOTH = momentum glide)
+    const isHighFric = save.friction === 'high';
+    const fricLabel = isPortrait
+      ? (isHighFric ? 'FRIC:HI' : 'FRIC:LO')
+      : (isHighFric ? 'HIGH FRICTION' : 'SMOOTH GLIDE');
+    const fricW = measurePixelText(fricLabel, 1) + 12;
+    registerButton('friction-toggle', nextLeftX, pad, fricW, h, fricLabel, () => {
+      save.friction = isHighFric ? 'smooth' : 'high';
+      persistSave();
+      Sound.playButton();
+      state.popups.push({
+        x: vw / 2,
+        y: layout.abacus.y - 12,
+        text: save.friction === 'high' ? 'HIGH-FRICTION MODE' : 'SMOOTH GLIDE MODE',
+        color: save.friction === 'high' ? '#ffd98a' : '#8efce3',
+        life: 0,
+        maxLife: 1.05
+      });
+    }, { accent: isHighFric ? 'brass' : 'ice', scale: 1 });
 
     // Right side buttons: Mute & Pause
     const iconBtnW = 24;
@@ -2753,30 +2776,12 @@
     }
 
     // Simple, high-contrast controls instructions strip anchored cleanly at the bottom
-    if (state.screen === 'playing' && state.tutorialActive) {
-      if (e.key === 'Escape') {
-        state.tutorialActive = false;
-        Sound.playButton();
-      } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
-        Sound.playButton();
-        if (state.tutorialPage >= TUTORIAL_CARDS.length - 1) {
-          state.tutorialActive = false;
-        } else {
-          state.tutorialPage += 1;
-        }
-      } else if (e.key === 'ArrowLeft' && state.tutorialPage > 0) {
-        state.tutorialPage -= 1;
-        Sound.playButton();
-      }
-      return;
-    }
-
     if (state.screen === 'playing') {
       const hintText = isPortrait
-        ? 'TAP OR DRAG BEADS · TAP COL TO SELECT'
+        ? 'TAP OR DRAG BEADS · F: FRICTION'
         : vw < 520
-          ? '↑↓ COL · ←→ MOVE · DRAG · SPACE SEAL'
-          : '↑↓/TAB: COL · ←→: MOVE BEAD · DRAG: SLIDE · 1-3: JUMP · SPACE: SEAL · R: RESET';
+          ? '↑↓ COL · ←→ MOVE · F: FRICTION · SPACE SEAL'
+          : '↑↓/TAB: COL · ←→: MOVE · F: FRICTION · SPACE: SEAL · R: RESET';
       const hintW = measurePixelText(hintText, 1) + 10;
       const hintY = vh - 12;
       ctx.fillStyle = 'rgba(10, 28, 48, 0.72)';
@@ -3330,9 +3335,11 @@
       }
     }
 
-    // Bead spring-damper physics with rigid-body collision & hard rail clamping!
-    const stiffness = 300;
-    const damping = 22;
+    // Bead spring-damper physics tuned by the active room friction mode!
+    const isHighFric = save.friction === 'high';
+    const stiffness = isHighFric ? 155 : 320;
+    const damping = isHighFric ? 36 : 11;
+    const dragFollow = isHighFric ? 14 : 44;
     for (let r = 0; r < 3; r++) {
       const isDraggingRod = Boolean(state.drag && state.drag.rod === r && state.drag.moved);
       if (isDraggingRod) {
@@ -3341,7 +3348,7 @@
         const b = beadBounds(anchor);
         const targetAnchorX = Math.max(b.min, Math.min(b.max, d.anchorStartX + d.deltaX));
         const prevAnchorX = state.beadPos[r][anchor];
-        state.beadPos[r][anchor] = prevAnchorX + (targetAnchorX - prevAnchorX) * Math.min(1, dt * 42);
+        state.beadPos[r][anchor] = prevAnchorX + (targetAnchorX - prevAnchorX) * Math.min(1, dt * dragFollow);
         state.beadVel[r][anchor] = (state.beadPos[r][anchor] - prevAnchorX) / Math.max(0.008, dt);
 
         // Push neighboring beads cleanly left & right with exact collision detection
@@ -3573,8 +3580,11 @@
     state.drag = null;
 
     if (d.moved) {
-      // Snap cleanly to nearest valid count using collision-resolved positions + light flick lookahead
-      const flickSec = Math.max(-0.06, Math.min(0.06, d.velocityX * 0.00018));
+      // High-friction stops quickly (minimal flick); smooth mode preserves momentum glide!
+      const isHighFric = save.friction === 'high';
+      const flickSec = isHighFric
+        ? 0
+        : Math.max(-0.085, Math.min(0.085, d.velocityX * 0.00028));
       const snapped = countActiveBeadsFromPositions(d.rod, flickSec);
       if (snapped !== state.rods[d.rod]) {
         setRodCount(d.rod, snapped, true);
@@ -3725,6 +3735,20 @@
         save.showSum = !save.showSum;
         persistSave();
         Sound.playButton();
+        break;
+      case 'f':
+      case 'F':
+        save.friction = save.friction === 'high' ? 'smooth' : 'high';
+        persistSave();
+        Sound.playButton();
+        state.popups.push({
+          x: vw / 2,
+          y: layout.abacus.y - 12,
+          text: save.friction === 'high' ? 'HIGH-FRICTION MODE' : 'SMOOTH GLIDE MODE',
+          color: save.friction === 'high' ? '#ffd98a' : '#8efce3',
+          life: 0,
+          maxLife: 1.05
+        });
         break;
     }
   }
