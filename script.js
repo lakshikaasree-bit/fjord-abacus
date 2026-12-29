@@ -273,10 +273,40 @@
     level: 1
   };
   const LEVELS = [
-    { id: 1, name: 'DRIFT', range: '1 - 19', desc: 'GENTLE COUNT', startWave: 1, durationMult: 1.18 },
+    { id: 1, name: 'TUTORIAL', range: '1 - 15', desc: 'STEP-BY-STEP GUIDE', startWave: 1, durationMult: 2.4, isTutorial: true },
     { id: 2, name: 'BAY', range: '10 - 99', desc: 'COUNT & ADD', startWave: 2, durationMult: 1.05 },
     { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96 },
     { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88 }
+  ];
+  const TUTORIAL_STEPS = [
+    {
+      expr: '3',
+      value: 3,
+      tip: 'STEP 1/4: CLICK 3 BEADS ON 1S RAIL',
+      tipShort: '1/4: SLIDE 3 ON 1S',
+      focusRod: 2
+    },
+    {
+      expr: '6',
+      value: 6,
+      tip: 'STEP 2/4: DRAG OR PRESS -> FOR 6',
+      tipShort: '2/4: SET 1S TO 6',
+      focusRod: 2
+    },
+    {
+      expr: '10',
+      value: 10,
+      tip: 'STEP 3/4: SLIDE 1 BEAD ON 10S RAIL',
+      tipShort: '3/4: SET 10S=1, 1S=0',
+      focusRod: 1
+    },
+    {
+      expr: '14',
+      value: 14,
+      tip: 'STEP 4/4: BALANCE 10S=1 & 1S=4',
+      tipShort: '4/4: 10S=1 AND 1S=4',
+      focusRod: 2
+    }
   ];
   function getLevelConfig(id = state.level) {
     return LEVELS.find((lvl) => lvl.id === id) || LEVELS[0];
@@ -1853,9 +1883,28 @@
     let expr = '1';
     const roll = Math.random();
 
+    if (state.level === 1 && solved < TUTORIAL_STEPS.length) {
+      const step = TUTORIAL_STEPS[solved];
+      state.wave = 1;
+      state.selectedRod = step.focusRod;
+      state.target = {
+        expr: step.expr,
+        value: step.value,
+        progress: 0,
+        duration: 999, // No timer pressure during beginner tutorial!
+        matchTimer: 0,
+        spawnPop: 1,
+        shake: 0,
+        tutorialTip: step.tip,
+        tutorialTipShort: step.tipShort,
+        isTutorial: true
+      };
+      return;
+    }
+
     if (wave === 1) {
-      // Gentle start: 1–19 teaches 1s and 10s naturally
-      value = solved === 0 ? randInt(3, 9) : randInt(4, 19);
+      // Easy practice after tutorial steps: simple 1–15 sums
+      value = randInt(2, 15);
       expr = String(value);
     } else if (wave === 2) {
       // Full two-digit mastery (or simple add)
@@ -1969,7 +2018,7 @@
     const margin = isPortrait ? 52 : 90;
     const startX = vw - margin;
     const endX = margin;
-    if (state.mode === 'zen' || !t) {
+    if (state.mode === 'zen' || !t || t.isTutorial) {
       return { x: vw / 2, y: layout.lanternY };
     }
     return {
@@ -2588,7 +2637,26 @@
     }
 
     // Little "NEXT" arrow / wave badge above plaque
-    drawPixelText(ctx, `WAVE ${state.wave}`, lx, cardY - 9, PALETTE.textMuted, 1, 'center', '#081220');
+    const badgeLabel = t.isTutorial
+      ? `TUTORIAL ${Math.min(TUTORIAL_STEPS.length, state.solved + 1)}/${TUTORIAL_STEPS.length}`
+      : `WAVE ${state.wave}`;
+    drawPixelText(ctx, badgeLabel, lx, cardY - 9, t.isTutorial ? '#9efce7' : PALETTE.textMuted, 1, 'center', '#081220');
+
+    // Helpful step-by-step beginner instruction banner
+    if (t.isTutorial && t.tutorialTip) {
+      const tip = isPortrait ? t.tutorialTipShort : t.tutorialTip;
+      const tipW = measurePixelText(tip, 1) + 12;
+      const tipX = Math.round(vw / 2 - tipW / 2);
+      const tipY = Math.round(cardY + cardH + 2);
+      if (tipY + 12 < layout.colBar.y) {
+        ctx.fillStyle = 'rgba(10, 42, 60, 0.9)';
+        ctx.fillRect(tipX, tipY, tipW, 12);
+        ctx.fillStyle = '#78e6ff';
+        ctx.fillRect(tipX, tipY, tipW, 1);
+        ctx.fillRect(tipX, tipY + 11, tipW, 1);
+        drawPixelText(ctx, tip, vw / 2, tipY + 2, '#f2fcff', 1, 'center', '#051524');
+      }
+    }
   }
 
   function renderHUD() {
