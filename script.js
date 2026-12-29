@@ -3253,8 +3253,17 @@
     const lvl = getLevelConfig(state.level);
     const cardH = (compact ? 12 : 14) + playH + gap + subBtnH + gap + subBtnH + gap + subBtnH + (compact ? 10 : 12);
 
-    const blockH = (compact ? 12 : 18) + titleH + (compact ? 14 : 20) + cardH;
-    const startY = Math.max(compact ? 10 : 18, Math.round((vh - blockH) / 2 - (isPortrait ? 8 : 4)));
+    const pillH = compact ? 15 : 16;
+    const pillGap = compact ? 5 : 6;
+    const showPills = vh >= 230;
+    const headerGap = compact ? 12 : 16;
+    const subGap = compact ? 5 : 7;
+    const cardGap = compact ? 11 : 14;
+    const totalPillsH = showPills ? pillGap + pillH : 0;
+
+    // Include subtitle, card, and mode pills in blockH for exact vertical centering
+    const blockH = headerGap + titleH + subGap + 7 + cardGap + cardH + totalPillsH;
+    const startY = Math.max(compact ? 8 : 14, Math.round((vh - blockH) / 2));
 
     // Snowflake crest + flanking ice lines above title
     const crestY = startY + 5;
@@ -3264,14 +3273,15 @@
     ctx.fillRect(Math.round(vw / 2 + 13), crestY, lineW, 1);
     drawSnowflakeCrest(vw / 2, crestY, compact ? 4 : 5);
 
-    // Hero icy-white title
-    const titleY = startY + (compact ? 12 : 16) + bob;
+    // Keep base layout anchored so buttons never jitter; only the title text bobs
+    const baseTitleY = startY + headerGap;
+    const titleY = baseTitleY + bob;
     drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 3, 'rgba(5, 18, 36, 0.68)', titleScale, 'center');
     drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 1, '#3da0c9', titleScale, 'center');
     drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY, '#f6fdff', titleScale, 'center');
 
-    // Subtitle badge
-    const subY = titleY + titleH + (compact ? 5 : 7);
+    // Subtitle badge (anchored)
+    const subY = baseTitleY + titleH + subGap;
     drawPixelText(
       ctx,
       'ARCTIC COUNTING PUZZLE',
@@ -3283,9 +3293,9 @@
       '#09213a'
     );
 
-    // Frosted main menu card
+    // Frosted main menu card (rock-steady alignment)
     const cx = Math.round((vw - cardW) / 2);
-    const cy = subY + (compact ? 11 : 14);
+    const cy = subY + 7 + cardGap;
     drawIcyPanel(cx, cy, cardW, cardH, 'rgba(12, 34, 58, 0.84)');
     drawSnowCaps(cx, cy, cardW);
 
@@ -3342,17 +3352,19 @@
       { accent: save.muted ? 'iceOff' : 'ice', textOffsetX: 6, scale: 1 }
     );
 
-    // Tiny mode toggle pill below menu card
-    const pillY = cy + cardH + 6;
-    if (pillY + 16 < vh) {
-      const mw = 68;
-      registerButton('mode-voyage', vw / 2 - mw - 3, pillY, mw, 16, 'VOYAGE', () => {
+    // Mode toggle pills aligned flush with the menu card edges
+    const pillY = cy + cardH + pillGap;
+    if (showPills && pillY + pillH < vh) {
+      const pGap = 6;
+      const mw = Math.floor((cardW - pGap) / 2);
+      const mrW = cardW - mw - pGap;
+      registerButton('mode-voyage', cx, pillY, mw, pillH, 'VOYAGE', () => {
         state.mode = 'voyage';
         save.mode = 'voyage';
         persistSave();
         Sound.playButton();
       }, { accent: state.mode === 'voyage' ? 'icePrimary' : 'ice', scale: 1 });
-      registerButton('mode-zen', vw / 2 + 3, pillY, mw, 16, 'ZEN', () => {
+      registerButton('mode-zen', cx + mw + pGap, pillY, mrW, pillH, 'ZEN', () => {
         state.mode = 'zen';
         save.mode = 'zen';
         persistSave();
