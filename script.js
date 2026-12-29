@@ -524,6 +524,28 @@
       });
     }
 
+    function playLevelComplete() {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      // Joyful Nordic crystalline arpeggio fanfare
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      notes.forEach((freq, idx) => {
+        const t = now + idx * 0.085;
+        const osc = a.createOscillator();
+        const gain = a.createGain();
+        osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.12, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        osc.connect(gain);
+        gain.connect(a.destination);
+        osc.start(t);
+        osc.stop(t + 0.58);
+      });
+    }
+
     function playButton() {
       const a = ensure();
       if (!a) return;
@@ -541,7 +563,7 @@
       osc.stop(now + 0.065);
     }
 
-    return { ensure, playClack, playSolve, playReset, playError, playMiss, playButton };
+    return { ensure, playClack, playSolve, playReset, playError, playMiss, playLevelComplete, playButton };
   })();
 
   /* ------------------------------------------------------------------------
@@ -1672,6 +1694,8 @@
     tutorialPage: 0,
     frictionBlend: save.friction === 'high' ? 1 : 0, // 0 = icy zero-friction, 1 = rough high-friction
     frictionFlash: 0,
+    screenFade: 0,
+    lastScreen: 'title',
     inputMode: 'mouse', // 'mouse' | 'keyboard'
     score: 0,
     solved: 0,
@@ -2296,6 +2320,7 @@
         state.target = null;
         state.screen = 'levelcomplete';
         state.auroraBoost = 1;
+        Sound.playLevelComplete();
         spawnSolveBurst(vw / 2, vh * 0.42, 42);
         return;
       }
@@ -2345,6 +2370,7 @@
         state.target = null;
         state.screen = 'levelcomplete';
         state.auroraBoost = 1;
+        Sound.playLevelComplete();
         spawnSolveBurst(vw / 2, vh * 0.42, 42);
         return;
       }
@@ -3647,6 +3673,15 @@
       state.shakeTime = Math.max(0, state.shakeTime - dt);
     }
 
+    // Smooth frosted fade transition when changing screens
+    if (state.screen !== state.lastScreen) {
+      state.lastScreen = state.screen;
+      state.screenFade = 0.52;
+    }
+    if (state.screenFade > 0) {
+      state.screenFade = Math.max(0, state.screenFade - dt * 2.2);
+    }
+
     // Smoothly interpolate visual friction blend & fade flash ring
     const targetFric = save.friction === 'high' ? 1 : 0;
     state.frictionBlend += (targetFric - state.frictionBlend) * Math.min(1, dt * 6.5);
@@ -4258,6 +4293,10 @@
 
     // Foreground drifting snowflakes for rich parallax atmosphere
     renderSnow(time, dt);
+    if (state.screenFade > 0) {
+      ctx.fillStyle = `rgba(210, 242, 255, ${(state.screenFade * 0.45).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
     ctx.restore();
 
     requestAnimationFrame(frame);
