@@ -455,6 +455,15 @@
   const ctx = canvas.getContext('2d', { alpha: false });
   const bgCanvas = document.createElement('canvas');
   const bgCtx = bgCanvas.getContext('2d', { alpha: false });
+  const farMtnCanvas = document.createElement('canvas');
+  const farMtnCtx = farMtnCanvas.getContext('2d');
+  const midMtnCanvas = document.createElement('canvas');
+  const midMtnCtx = midMtnCanvas.getContext('2d');
+  let farTileW = 640;
+  let midTileW = 680;
+  let stationTileW = 720;
+  let parallax = { scroll: 0, pan: 0, targetPan: 0 };
+  let icyStations = [];
 
   let vw = 640;
   let vh = 360;
@@ -639,20 +648,22 @@
       });
     }
 
-    // Drifting pixel ice floes in the fjord channel
+    // Drifting pixel ice floes in the fjord channel (2 depth sub-layers)
     iceFloes = [];
-    const floeCount = isPortrait ? 4 : 6;
+    const floeCount = isPortrait ? 5 : 8;
     for (let i = 0; i < floeCount; i++) {
+      const depth = i % 2 === 0 ? 0 : 1;
       iceFloes.push({
         x: rand() * vw,
-        y: horizonY + 8 + rand() * (vh * 0.14),
-        w: 14 + Math.floor(rand() * 28),
-        h: 3 + Math.floor(rand() * 3),
-        speed: (rand() > 0.5 ? 1 : -1) * (1.8 + rand() * 2.5)
+        y: horizonY + 12 + depth * 12 + rand() * (vh * 0.08),
+        w: (depth ? 20 : 12) + Math.floor(rand() * 24),
+        h: depth ? 4 : 3,
+        depth,
+        speed: (rand() > 0.45 ? 1 : -1) * (1.2 + depth * 1.4 + rand() * 1.6)
       });
     }
 
-    // Scenic key positions for cabin, waterfall & moon
+    // Scenic key positions for moon & hero fjord elements
     sceneMetrics = {
       moonX: Math.round(vw * (isPortrait ? 0.77 : 0.73)),
       moonY: Math.round(horizonY * 0.34),
@@ -666,13 +677,54 @@
       boatY: horizonY + 11
     };
 
-    // Animated waterfall droplets
+    // Seamless looping icy platforms & wooden abacus stations along the fjord waterline
+    stationTileW = Math.max(vw * (isPortrait ? 1.8 : 1.25), 680);
+    icyStations = [
+      {
+        x: 68,
+        w: 84,
+        h: 10,
+        kind: 'station',
+        hasHut: false,
+        hasBoat: true,
+        icicles: [8, 19, 31, 47, 63, 74]
+      },
+      {
+        x: 248,
+        w: 62,
+        h: 8,
+        kind: 'ice-only',
+        hasHut: false,
+        hasBoat: false,
+        icicles: [10, 22, 39, 51]
+      },
+      {
+        x: 412,
+        w: 98,
+        h: 11,
+        kind: 'station',
+        hasHut: true,
+        hasBoat: false,
+        icicles: [7, 18, 29, 44, 58, 72, 86]
+      },
+      {
+        x: 590,
+        w: 72,
+        h: 9,
+        kind: 'dock',
+        hasHut: false,
+        hasBoat: true,
+        icicles: [11, 27, 42, 59]
+      }
+    ];
+
+    // Animated waterfall droplets (mapped on midground ridge tile)
     waterfallDrops = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       waterfallDrops.push({
-        x: sceneMetrics.waterfallX + Math.floor(rand() * 8),
-        y: sceneMetrics.waterfallTopY + rand() * (sceneMetrics.waterfallBotY - sceneMetrics.waterfallTopY),
-        speed: 18 + rand() * 14
+        x: Math.floor(rand() * 7),
+        y: rand(),
+        speed: 0.35 + rand() * 0.35
       });
     }
 
@@ -723,12 +775,138 @@
     }
   }
 
+  // Seamless periodic ridge generator for infinite parallax mountain tiles
+  function bakeParallaxMountains() {
+    const { horizonY } = layout;
+    const rand = mulberry32(77315);
+
+    // --- Far Arctic Mountain Range (Atmospheric & Calm for Gameplay Clarity) ---
+    farTileW = Math.max(vw, 540);
+    const farH = Math.max(54, Math.round(horizonY * 0.62));
+    farMtnCanvas.width = farTileW;
+    farMtnCanvas.height = farH;
+    farMtnCtx.imageSmoothingEnabled = false;
+    farMtnCtx.clearRect(0, 0, farTileW, farH);
+
+    const fHeights = new Array(farTileW);
+    for (let x = 0; x < farTileW; x++) {
+      const a = (x / farTileW) * Math.PI * 2;
+      // Layered harmonics guarantee exact seamless loop at x=0 and x=farTileW
+      const ridge =
+        Math.pow(Math.abs(Math.sin(a * 2 + 0.4)), 0.72) * 0.48 +
+        Math.pow(Math.abs(Math.sin(a * 3 - 0.9)), 0.85) * 0.34 +
+        Math.abs(Math.cos(a * 5 + 1.2)) * 0.14 +
+        Math.sin(a * 11) * 0.04;
+      fHeights[x] = Math.round(8 + ridge * (farH - 12));
+    }
+
+    for (let x = 0; x < farTileW; x++) {
+      const mh = fHeights[x];
+      const topY = farH - mh;
+      const prev = fHeights[(x - 1 + farTileW) % farTileW];
+      const shaded = mh > prev;
+      // Soft atmospheric misty blues so foreground stays ultra legible
+      farMtnCtx.fillStyle = shaded ? '#1e3859' : '#2c4f75';
+      farMtnCtx.fillRect(x, topY, 1, mh);
+      // Moonlit snow cap along upper slopes
+      const cap = Math.max(2, Math.min(14, Math.round(mh * 0.3 + Math.sin(x * 0.19) * 2)));
+      farMtnCtx.fillStyle = shaded ? '#8ab0c9' : '#c6e2ee';
+      farMtnCtx.fillRect(x, topY, 1, cap);
+      // Atmospheric mist band fading mountain base into fjord air
+      if (farH > 20) {
+        farMtnCtx.fillStyle = 'rgba(132, 189, 202, 0.18)';
+        farMtnCtx.fillRect(x, farH - 10, 1, 10);
+        farMtnCtx.fillStyle = 'rgba(132, 189, 202, 0.24)';
+        farMtnCtx.fillRect(x, farH - 4, 1, 4);
+      }
+    }
+
+    // --- Midground Jagged Fjord Cliffs, Glaciers, Waterfalls & Pines ---
+    midTileW = Math.max(vw, 600);
+    const midH = Math.max(58, Math.round(horizonY * 0.72));
+    midMtnCanvas.width = midTileW;
+    midMtnCanvas.height = midH;
+    midMtnCtx.imageSmoothingEnabled = false;
+    midMtnCtx.clearRect(0, 0, midTileW, midH);
+
+    // Three dramatic fjord headland masses separated by open sky valleys
+    const headlands = [
+      { cx: midTileW * 0.15, w: midTileW * 0.19, h: midH * 0.86, waterfall: 0.03 },
+      { cx: midTileW * 0.54, w: midTileW * 0.17, h: midH * 0.68, waterfall: -0.02 },
+      { cx: midTileW * 0.87, w: midTileW * 0.18, h: midH * 0.76, waterfall: null }
+    ];
+
+    const mHeights = new Array(midTileW).fill(0);
+    for (let x = 0; x < midTileW; x++) {
+      let best = 0;
+      for (const hl of headlands) {
+        const dx = Math.min(
+          Math.abs(x - hl.cx),
+          Math.abs(x + midTileW - hl.cx),
+          Math.abs(x - midTileW - hl.cx)
+        );
+        if (dx < hl.w) {
+          const t = dx / hl.w;
+          const shape = Math.pow(1 - t * t, 0.72) * hl.h + Math.sin(x * 0.16) * 2.5;
+          if (shape > best) best = shape;
+        }
+      }
+      // Subtle low icy shoreline linking ridges
+      mHeights[x] = Math.round(Math.max(4, best));
+    }
+
+    for (let x = 0; x < midTileW; x++) {
+      const mh = mHeights[x];
+      const topY = midH - mh;
+      const prev = mHeights[(x - 1 + midTileW) % midTileW];
+      const slopeRight = mh < prev;
+      midMtnCtx.fillStyle = slopeRight ? '#1e3957' : '#142842';
+      midMtnCtx.fillRect(x, topY, 1, mh);
+      // Faceted rocky striations
+      if (mh > 14 && (x + topY) % 9 < 2) {
+        midMtnCtx.fillStyle = slopeRight ? '#2b4f73' : '#1c3452';
+        midMtnCtx.fillRect(x, topY + 5, 1, Math.max(1, mh - 7));
+      }
+      // Crisp glacier snow ledge on top
+      const snowH = mh > 10 ? 3 + (x % 3 === 0 ? 1 : 0) : 2;
+      midMtnCtx.fillStyle = slopeRight ? '#d4edf5' : '#96c0d4';
+      midMtnCtx.fillRect(x, topY, 1, snowH);
+    }
+
+    // Frozen glacier tongues & waterfalls on headlands
+    headlands.forEach((hl) => {
+      if (hl.waterfall === null) return;
+      const wx = Math.round((hl.cx + midTileW * hl.waterfall) % midTileW);
+      const wy = midH - mHeights[wx] + 4;
+      const wh = mHeights[wx] - 4;
+      if (wh < 10) return;
+      midMtnCtx.fillStyle = PALETTE.waterfallBase;
+      midMtnCtx.fillRect(wx, wy, 7, wh);
+      midMtnCtx.fillStyle = PALETTE.waterfallLight;
+      midMtnCtx.fillRect(wx + 2, wy, 2, wh);
+      midMtnCtx.fillStyle = PALETTE.waterfallFoam;
+      midMtnCtx.fillRect(wx - 2, midH - 2, 11, 2);
+      // Save waterfall anchor on first headland for animated droplets
+      if (!hl._recorded) {
+        hl._recorded = true;
+      }
+    });
+
+    // Scatter snow-dusted Nordic pines along ridge shoulders
+    for (let x = 14; x < midTileW - 14; x += 22) {
+      const mh = mHeights[x];
+      if (mh < 10 || mh > midH - 12) continue;
+      if (rand() < 0.35) continue;
+      drawPineTree(midMtnCtx, x, midH - mh + 2, 9 + Math.floor(rand() * 7), rand);
+    }
+  }
+
   function bakeStaticBackdrop() {
     const c = bgCtx;
     const { horizonY } = layout;
     const rand = mulberry32(99123);
 
-    // 1. Stepped Dithered Arctic Twilight Sky
+    // 1. Stepped Dithered Arctic Twilight Sky (clean calm palette for gameplay readability)
     const stops = PALETTE.skyStops;
     const bandH = Math.ceil(horizonY / stops.length);
     for (let i = 0; i < stops.length; i++) {
@@ -751,10 +929,10 @@
         const d = Math.hypot(dx, dy);
         if (d <= moonR) continue;
         if (d <= moonR * 1.45 && ((dx + dy) & 1) === 0) {
-          c.fillStyle = 'rgba(143, 198, 207, 0.25)';
+          c.fillStyle = 'rgba(143, 198, 207, 0.24)';
           c.fillRect(moonX + dx, moonY + dy, 1, 1);
         } else if (d <= moonR * 2.05 && (dx & 1) === 0 && (dy & 1) === 0) {
-          c.fillStyle = 'rgba(110, 170, 190, 0.14)';
+          c.fillStyle = 'rgba(110, 170, 190, 0.13)';
           c.fillRect(moonX + dx, moonY + dy, 1, 1);
         }
       }
@@ -768,201 +946,50 @@
         }
       }
     }
-    // Subtle moon craters
     c.fillStyle = '#b4d6e3';
     c.fillRect(moonX - 4, moonY - 3, 3, 2);
     c.fillRect(moonX + 2, moonY + 1, 4, 3);
     c.fillRect(moonX - 2, moonY + 5, 2, 2);
 
-    // 3. Distant Fjord Mountain Range (Atmospheric Snow Peaks)
-    const farHeights = new Array(vw);
-    const peakCount = isPortrait ? 4 : 6;
-    const peaks = [];
-    for (let i = 0; i <= peakCount; i++) {
-      peaks.push({
-        x: (i / peakCount) * vw + (rand() - 0.5) * 24,
-        h: 22 + rand() * (horizonY * 0.42)
-      });
-    }
-    for (let x = 0; x < vw; x++) {
-      let maxH = 10;
-      for (let p = 0; p < peaks.length; p++) {
-        const dist = Math.abs(x - peaks[p].x);
-        const slope = 0.62 + (p % 2) * 0.18;
-        const h = peaks[p].h - dist * slope + Math.sin(x * 0.17 + p) * 2;
-        if (h > maxH) maxH = h;
-      }
-      // Subtle dip in the middle so the fjord valley opens toward the aurora
-      const centerDist = Math.abs(x - vw * 0.52) / (vw * 0.5);
-      const valley = 0.48 + 0.52 * Math.min(1, centerDist * 1.15);
-      farHeights[x] = Math.round(maxH * valley);
-    }
-
-    for (let x = 0; x < vw; x++) {
-      const mh = farHeights[x];
-      const topY = horizonY - mh;
-      c.fillStyle = PALETTE.farMtnMid;
-      c.fillRect(x, topY, 1, mh);
-      // Shaded west slope
-      const slope = x > 0 ? farHeights[x] - farHeights[x - 1] : 0;
-      if (slope > 0) {
-        c.fillStyle = PALETTE.farMtnDark;
-        c.fillRect(x, topY + 2, 1, mh - 2);
-      }
-      // Moonlit snow cap
-      const snowDepth = Math.max(2, Math.min(11, Math.round(mh * 0.28 + Math.sin(x * 0.23) * 2)));
-      c.fillStyle = slope > 0 ? PALETTE.farMtnSnowShade : PALETTE.farMtnSnow;
-      c.fillRect(x, topY, 1, snowDepth);
-    }
-
-    // 4. Steep Midground Framing Fjord Cliffs (Left & Right)
-    // Left cliff plunging dramatically into the frozen fjord
-    const leftEdge = Math.round(vw * (isPortrait ? 0.30 : 0.28));
-    for (let x = 0; x < leftEdge; x++) {
-      const t = x / leftEdge;
-      const cliffH = Math.round(
-        (1 - Math.pow(t, 1.55)) * horizonY * 0.72 +
-        Math.sin(x * 0.14) * 3 +
-        (t < 0.72 ? 12 : 0)
-      );
-      if (cliffH <= 0) continue;
-      const topY = horizonY - cliffH;
-      c.fillStyle = x % 7 < 2 ? PALETTE.cliffDark : PALETTE.cliffMid;
-      c.fillRect(x, topY, 1, cliffH + 2);
-      // Faceted light ledges facing the moon
-      if (t > 0.45 && ((x + topY) % 9 < 3)) {
-        c.fillStyle = PALETTE.cliffLight;
-        c.fillRect(x, topY + 4, 1, Math.max(1, cliffH - 6));
-      }
-      // Thick snow cornice along the cliff crest
-      c.fillStyle = t > 0.65 ? PALETTE.cliffSnowShade : PALETTE.cliffSnow;
-      c.fillRect(x, topY, 1, 3 + (x % 3 === 0 ? 1 : 0));
-    }
-
-    // Frozen waterfall carved down the left cliff
-    const wfX = sceneMetrics.waterfallX;
-    const wfTop = sceneMetrics.waterfallTopY;
-    const wfBot = sceneMetrics.waterfallBotY;
-    c.fillStyle = PALETTE.waterfallBase;
-    c.fillRect(wfX, wfTop, 9, wfBot - wfTop);
-    c.fillStyle = PALETTE.waterfallLight;
-    c.fillRect(wfX + 2, wfTop, 2, wfBot - wfTop);
-    c.fillRect(wfX + 6, wfTop + 2, 1, wfBot - wfTop - 2);
-    // Icy rim mist at waterfall base
-    c.fillStyle = PALETTE.waterfallFoam;
-    c.fillRect(wfX - 3, wfBot - 2, 15, 2);
-    c.fillRect(wfX - 1, wfBot - 4, 11, 2);
-
-    // Right cliff & snowy cabin shelf
-    const rightStart = Math.round(vw * (isPortrait ? 0.60 : 0.68));
-    for (let x = rightStart; x < vw; x++) {
-      const t = (x - rightStart) / (vw - rightStart);
-      let cliffH = Math.round(Math.pow(t, 1.35) * horizonY * 0.66 + Math.cos(x * 0.12) * 2);
-      // Flatten a cozy ledge for the red Nordic cabin
-      const distCabin = Math.abs(x - (sceneMetrics.cabinX + 10));
-      if (distCabin < 24) {
-        cliffH = 12;
-      }
-      if (cliffH <= 0) continue;
-      const topY = horizonY - cliffH;
-      c.fillStyle = t < 0.35 ? PALETTE.cliffLight : PALETTE.cliffMid;
-      c.fillRect(x, topY, 1, cliffH + 2);
-      if (t > 0.6 && ((x * 3 + topY) % 8 < 3)) {
-        c.fillStyle = PALETTE.cliffDark;
-        c.fillRect(x, topY + 4, 1, Math.max(1, cliffH - 5));
-      }
-      c.fillStyle = PALETTE.cliffSnow;
-      c.fillRect(x, topY, 1, 3 + (x % 4 === 0 ? 1 : 0));
-    }
-
-    // 5. Pixel Snow-Dusted Nordic Pine Trees along cliff ledges
-    const leftTreeSpots = [0.03, 0.08, 0.12, 0.24, 0.26];
-    leftTreeSpots.forEach((frac, i) => {
-      const tx = Math.round(vw * frac);
-      const t = tx / leftEdge;
-      const ch = Math.round((1 - Math.pow(Math.min(1, t), 1.55)) * horizonY * 0.72 + (t < 0.72 ? 12 : 0));
-      drawPineTree(c, tx, horizonY - ch + 2, 13 + (i % 3) * 5, rand);
-    });
-    const rightTreeSpots = [0.71, 0.89, 0.93, 0.97];
-    rightTreeSpots.forEach((frac, i) => {
-      const tx = Math.round(vw * frac);
-      if (Math.abs(tx - (sceneMetrics.cabinX + 10)) < 18) return;
-      const t = Math.max(0, (tx - rightStart) / (vw - rightStart));
-      const ch = Math.round(Math.pow(t, 1.35) * horizonY * 0.66);
-      drawPineTree(c, tx, horizonY - ch + 2, 12 + (i % 3) * 5, rand);
-    });
-
-    // 6. Cozy Red Nordic Rorbu (Fjord Stilt Cabin)
-    const cabX = sceneMetrics.cabinX;
-    const cabY = sceneMetrics.cabinY;
-    // Wooden jetty & stilts
-    c.fillStyle = PALETTE.cabinWood;
-    c.fillRect(cabX - 10, horizonY - 2, 34, 2);
-    c.fillRect(cabX - 8, horizonY, 2, 4);
-    c.fillRect(cabX + 2, horizonY, 2, 4);
-    c.fillRect(cabX + 18, horizonY, 2, 4);
-    // Tiny lantern post on jetty
-    c.fillStyle = PALETTE.woodDark;
-    c.fillRect(cabX - 8, horizonY - 8, 1, 6);
-    // Cabin body
-    c.fillStyle = PALETTE.cabinWallDark;
-    c.fillRect(cabX, cabY - 9, 20, 10);
-    c.fillStyle = PALETTE.cabinWall;
-    c.fillRect(cabX + 1, cabY - 9, 13, 10);
-    // Vertical plank detail
-    c.fillStyle = PALETTE.cabinWallDark;
-    for (let px = 3; px < 14; px += 3) {
-      c.fillRect(cabX + px, cabY - 8, 1, 9);
-    }
-    // Snow-laden pitched gable roof
-    for (let r = 0; r < 6; r++) {
-      c.fillStyle = r < 3 ? PALETTE.cabinRoof : PALETTE.cabinRoofShade;
-      c.fillRect(cabX - 2 + r * 2, cabY - 10 - r, 24 - r * 4, 2);
-    }
-    // Stone chimney
-    c.fillStyle = PALETTE.ironDark;
-    c.fillRect(cabX + 14, cabY - 17, 4, 6);
-    c.fillStyle = PALETTE.cabinRoof;
-    c.fillRect(cabX + 13, cabY - 18, 6, 1);
-
-    // 7. Frozen Fjord Water Gradient
+    // 3. Frozen Fjord Water Gradient (calm & clear beneath drifting runestone)
     const waterH = vh - horizonY;
     for (let y = 0; y < waterH; y++) {
       const py = horizonY + y;
       const t = y / waterH;
-      if (t < 0.16) c.fillStyle = PALETTE.waterLight;
-      else if (t < 0.34) c.fillStyle = PALETTE.waterMid;
-      else if (t < 0.56) c.fillStyle = '#14324d';
+      if (t < 0.08) c.fillStyle = '#3f7b96';
+      else if (t < 0.22) c.fillStyle = PALETTE.waterLight;
+      else if (t < 0.4) c.fillStyle = PALETTE.waterMid;
+      else if (t < 0.62) c.fillStyle = '#14324d';
       else c.fillStyle = PALETTE.waterDeep;
       c.fillRect(0, py, vw, 1);
-      if (y % 9 === 0 && t < 0.45) {
-        c.fillStyle = 'rgba(130, 205, 224, 0.08)';
+      if (y % 8 === 0 && t < 0.5) {
+        c.fillStyle = 'rgba(155, 218, 236, 0.08)';
         c.fillRect(0, py, vw, 1);
       }
     }
 
-    // Foreground cracked frozen ice shelf where the abacus rests
+    // 4. Foreground Cracked Frozen Ice Shelf where the hero abacus rests
     const shelfY = Math.round(layout.abacus.y - 6);
     for (let x = 0; x < vw; x++) {
-      const jag = Math.round(Math.sin(x * 0.055) * 4 + Math.cos(x * 0.13) * 2);
+      const jag = Math.round(Math.sin(x * 0.055) * 3.5 + Math.cos(x * 0.13) * 2);
       const sy = shelfY + jag;
-      c.fillStyle = PALETTE.iceMid;
+      c.fillStyle = '#99ccdc';
       c.fillRect(x, sy, 1, vh - sy);
-      c.fillStyle = PALETTE.iceLight;
+      c.fillStyle = '#e6f7fc';
       c.fillRect(x, sy, 1, 3);
-      c.fillStyle = PALETTE.iceDark;
+      c.fillStyle = '#5f9cb5';
       c.fillRect(x, sy + 3, 1, 2);
-      // Darker frosted depth toward bottom edge
+      // Soft icy bevel depth toward bottom edge
       if (vh - sy > 24) {
-        ditheredBand(c, x, sy + 20, 1, vh - (sy + 20), PALETTE.iceMid, '#6aa3ba', 0.45);
+        ditheredBand(c, x, sy + 22, 1, vh - (sy + 22), '#99ccdc', '#6fa8bf', 0.45);
       }
     }
 
-    // Geometric pixel ice crack lines across the foreground shelf
-    c.fillStyle = '#6da6bc';
-    for (let i = 0; i < 8; i++) {
+    // Subtle geometric pixel ice cracks (low contrast so abacus stays dominant)
+    c.fillStyle = 'rgba(92, 148, 174, 0.55)';
+    for (let i = 0; i < 9; i++) {
       let cx = Math.floor(rand() * vw);
-      let cy = shelfY + 10 + Math.floor(rand() * (vh - shelfY - 14));
+      let cy = shelfY + 12 + Math.floor(rand() * (vh - shelfY - 16));
       for (let s = 0; s < 14; s++) {
         c.fillRect(cx, cy, 2, 1);
         cx += rand() > 0.35 ? 2 : -1;
@@ -970,66 +997,257 @@
         if (cy >= vh - 2) break;
       }
     }
-    // Crisp white snowbanks anchoring bottom corners
+
+    // Crisp white snowbanks framing bottom corners
     for (let x = 0; x < vw; x++) {
       const leftBank = Math.max(0, 18 - x * 0.25 + Math.sin(x * 0.15) * 2);
       const rightBank = Math.max(0, 18 - (vw - x) * 0.25 + Math.cos(x * 0.14) * 2);
       const h = Math.round(Math.max(leftBank, rightBank));
       if (h > 0) {
-        c.fillStyle = '#e7f6fa';
+        c.fillStyle = '#edf8fc';
         c.fillRect(x, vh - h, 1, h);
-        c.fillStyle = '#b9dde8';
+        c.fillStyle = '#c1e2ee';
         c.fillRect(x, vh - Math.max(1, h - 3), 1, Math.max(1, h - 3));
       }
     }
 
-    // Soft shoreline ice edge along left/right cliff bases
-    c.fillStyle = PALETTE.iceLight;
-    c.fillRect(0, horizonY, Math.round(leftEdge * 0.92), 2);
-    c.fillRect(Math.round(rightStart * 1.03), horizonY, vw, 2);
+    // Pre-bake seamless parallax mountain strips
+    bakeParallaxMountains();
+  }
+
+  function drawTiledLayer(layerCanvas, offsetX, y, tileW) {
+    const start = -(((offsetX % tileW) + tileW) % tileW);
+    for (let x = Math.floor(start); x < vw; x += tileW) {
+      ctx.drawImage(layerCanvas, x, y);
+    }
+  }
+
+  function drawIcyPlatform(x, y, w, h, icicles) {
+    // Soft reflection shadow on frozen water below platform
+    ctx.fillStyle = 'rgba(18, 48, 72, 0.36)';
+    ctx.fillRect(x + 2, y + h, w - 4, 4);
+    ctx.fillStyle = 'rgba(140, 210, 232, 0.18)';
+    ctx.fillRect(x + 6, y + h + 4, w - 12, 2);
+
+    // Sculpted glacial ice underside
+    ctx.fillStyle = '#2b6787';
+    ctx.fillRect(x + 3, y + h - 3, w - 6, 4);
+    ctx.fillStyle = '#4e96b5';
+    ctx.fillRect(x + 1, y + 2, w - 2, h - 4);
+    ctx.fillStyle = '#8ad3eb';
+    ctx.fillRect(x, y + 1, w, 3);
+
+    // Crisp thick snow cap along platform top
+    ctx.fillStyle = '#f2fbff';
+    ctx.fillRect(x + 1, y - 1, w - 2, 3);
+    ctx.fillStyle = '#cfeef8';
+    ctx.fillRect(x + 2, y + 1, w - 4, 1);
+
+    // Hanging pixel icicles
+    icicles.forEach((ix, idx) => {
+      if (ix >= w - 3) return;
+      const ilen = 3 + ((idx * 3) % 4);
+      ctx.fillStyle = '#bfeaf7';
+      ctx.fillRect(x + ix, y + h - 1, 2, Math.max(2, ilen - 1));
+      ctx.fillStyle = '#7fc7e0';
+      ctx.fillRect(x + ix, y + h + Math.max(1, ilen - 2), 1, 2);
+    });
+  }
+
+  function drawWoodenAbacusStation(st, sx, sy, time) {
+    const { w, h, hasHut, hasBoat, icicles } = st;
+    // 1. Base icy platform
+    drawIcyPlatform(sx, sy, w, h, icicles);
+
+    // 2. Timber boardwalk deck & stilts anchored into the ice
+    const deckX = sx + 8;
+    const deckW = w - 16;
+    const deckY = sy - 3;
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(deckX, deckY, deckW, 2);
+    ctx.fillStyle = PALETTE.woodMid;
+    ctx.fillRect(deckX + 1, deckY, deckW - 2, 1);
+    // Support posts dipping to snow cap
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(deckX + 2, deckY + 2, 2, 2);
+    ctx.fillRect(deckX + deckW - 4, deckY + 2, 2, 2);
+
+    if (st.kind === 'ice-only') {
+      // Tiny pine & frost cairn on bare icy platform
+      drawPineTree(ctx, sx + 16, sy - 1, 14, null);
+      ctx.fillStyle = '#d8f2f7';
+      ctx.fillRect(sx + 38, sy - 5, 5, 4);
+      ctx.fillStyle = '#89cbe0';
+      ctx.fillRect(sx + 39, sy - 7, 3, 2);
+      return;
+    }
+
+    if (st.kind === 'dock') {
+      // Small timber mooring dock + hanging lantern + wooden mini-abacus rack
+      const postX = sx + 16;
+      ctx.fillStyle = PALETTE.woodDark;
+      ctx.fillRect(postX, deckY - 12, 2, 12);
+      ctx.fillRect(postX + 2, deckY - 12, 6, 1);
+      // Hanging warm lantern
+      const flick = 0.8 + Math.sin(time * 5.2 + sx) * 0.16;
+      ctx.fillStyle = flick > 0.85 ? PALETTE.windowHot : PALETTE.windowGlow;
+      ctx.fillRect(postX + 6, deckY - 10, 2, 3);
+      ctx.fillStyle = 'rgba(255, 206, 108, 0.25)';
+      ctx.fillRect(postX + 4, deckY - 12, 6, 6);
+      // Mini deck abacus stand
+      drawMiniAbacusStand(sx + 36, deckY, time);
+      if (hasBoat) drawStationBoat(sx + w - 2, sy + h + 1, time);
+      return;
+    }
+
+    // 3. Full Carved Wooden Abacus Station!
+    const roofX = deckX + 4;
+    const roofW = deckW - 8;
+    const postH = hasHut ? 18 : 16;
+
+    // Corner timber pillars
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(roofX + 2, deckY - postH, 2, postH);
+    ctx.fillRect(roofX + roofW - 4, deckY - postH, 2, postH);
+    ctx.fillStyle = PALETTE.woodLight;
+    ctx.fillRect(roofX + 2, deckY - postH, 1, postH);
+    ctx.fillRect(roofX + roofW - 4, deckY - postH, 1, postH);
+
+    // Optional cozy red Nordic keeper hut nestled beside the abacus stand
+    if (hasHut) {
+      const hx = roofX + 8;
+      const hw = 22;
+      ctx.fillStyle = PALETTE.cabinWallDark;
+      ctx.fillRect(hx, deckY - 13, hw, 13);
+      ctx.fillStyle = PALETTE.cabinWall;
+      ctx.fillRect(hx + 1, deckY - 13, hw - 7, 13);
+      const flick = 0.78 + Math.sin(time * 4.8 + sx) * 0.14;
+      ctx.fillStyle = flick > 0.84 ? PALETTE.windowHot : PALETTE.windowGlow;
+      ctx.fillRect(hx + 4, deckY - 8, 4, 4);
+      ctx.fillRect(hx + 11, deckY - 8, 4, 4);
+      ctx.fillStyle = 'rgba(255, 204, 102, 0.24)';
+      ctx.fillRect(hx + 3, deckY - 9, 13, 6);
+      // Chimney & puff trigger
+      ctx.fillStyle = PALETTE.ironDark;
+      ctx.fillRect(hx + hw - 5, deckY - 25, 4, 9);
+    }
+
+    // Miniature carved wooden abacus stand on the station deck!
+    const abStandX = hasHut ? roofX + 38 : roofX + Math.floor(roofW / 2) - 10;
+    drawMiniAbacusStand(abStandX, deckY, time);
+
+    // Snow-dusted pitched timber canopy roof
+    const canopyY = deckY - postH;
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(roofX - 2, canopyY, roofW + 4, 3);
+    ctx.fillStyle = PALETTE.woodMid;
+    ctx.fillRect(roofX - 1, canopyY - 2, roofW + 2, 2);
+    ctx.fillStyle = PALETTE.woodLight;
+    ctx.fillRect(roofX + 2, canopyY - 4, roofW - 4, 2);
+    // Thick white snow blanket across the station roof
+    ctx.fillStyle = '#edf9fc';
+    ctx.fillRect(roofX - 1, canopyY - 3, roofW + 2, 2);
+    ctx.fillRect(roofX + 3, canopyY - 5, roofW - 6, 2);
+    ctx.fillStyle = '#bfe6f5';
+    ctx.fillRect(roofX - 2, canopyY, roofW + 4, 1);
+
+    // Warm hanging fjord lanterns under timber eaves + soft water glow
+    const flick = 0.78 + Math.sin(time * 5.2 + sx * 0.1) * 0.15 + state.auroraBoost * 0.2;
+    [roofX + 1, roofX + roofW - 3].forEach((lx) => {
+      ctx.fillStyle = flick > 0.85 ? PALETTE.windowHot : PALETTE.windowGlow;
+      ctx.fillRect(lx, canopyY + 3, 2, 3);
+      ctx.fillStyle = 'rgba(255, 206, 106, 0.24)';
+      ctx.fillRect(lx - 2, canopyY + 2, 6, 5);
+      // Warm shimmer dot reflected down into the frozen fjord water
+      ctx.fillStyle = 'rgba(255, 198, 92, 0.22)';
+      ctx.fillRect(lx - 1 + Math.round(Math.sin(time * 2.4 + lx) * 1.5), sy + h + 3, 4, 1);
+      ctx.fillRect(lx + Math.round(Math.sin(time * 2.4 + lx + 1) * 2), sy + h + 6, 2, 1);
+    });
+
+    if (hasBoat) drawStationBoat(sx + w + 4, sy + h + 1, time);
+  }
+
+  function drawMiniAbacusStand(x, deckY, time) {
+    // Timber A-frame stand holding a tiny 3-rod abacus with glowing beads
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(x, deckY - 12, 20, 12);
+    ctx.fillStyle = PALETTE.woodMid;
+    ctx.fillRect(x + 1, deckY - 11, 18, 9);
+    ctx.fillStyle = '#11253d';
+    ctx.fillRect(x + 2, deckY - 10, 16, 7);
+    // Tiny rods & colored runestone beads gently pulsing
+    const rowCols = [ROD_META[0].light, ROD_META[1].light, ROD_META[2].light];
+    for (let r = 0; r < 3; r++) {
+      const ry = deckY - 9 + r * 2;
+      ctx.fillStyle = '#5c7891';
+      ctx.fillRect(x + 2, ry, 16, 1);
+      ctx.fillStyle = rowCols[r];
+      const shift = Math.round(((Math.sin(time * 1.4 + r * 1.9 + x * 0.1) + 1) * 0.5) * 3);
+      ctx.fillRect(x + 3 + shift, ry, 2, 1);
+      ctx.fillRect(x + 6 + shift, ry, 2, 1);
+      ctx.fillRect(x + 14 - shift, ry, 2, 1);
+    }
+  }
+
+  function drawStationBoat(bx, by, time) {
+    const bob = Math.round(Math.sin(time * 2.1 + bx * 0.05) * 1.1);
+    const y = by + bob;
+    if (y >= layout.abacus.y - 12) return;
+    ctx.fillStyle = 'rgba(18, 44, 68, 0.45)';
+    ctx.fillRect(bx - 1, y + 4, 22, 2);
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(bx, y + 1, 20, 3);
+    ctx.fillStyle = PALETTE.woodMid;
+    ctx.fillRect(bx + 1, y, 18, 2);
+    ctx.fillRect(bx - 1, y - 2, 2, 3);
+    ctx.fillRect(bx + 19, y - 2, 2, 3);
+    ctx.fillStyle = PALETTE.woodLight;
+    ctx.fillRect(bx + 4, y - 1, 12, 1);
   }
 
   function renderAnimatedBackdrop(time, dt, auroraBoost) {
-    // Blit pre-baked fjord scene
+    // 1. Sky & Polar Moon base layer
     ctx.drawImage(bgCanvas, 0, 0);
 
     const { horizonY } = layout;
+    const baseOffset = parallax.scroll + parallax.pan;
 
-    // 1. Twinkling Pixel Stars
+    // 2. Twinkling Pixel Stars (very slow parallax)
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const tw = Math.sin(time * s.speed + s.phase);
       if (tw < -0.55) continue;
+      const sx = (((s.x - Math.round(baseOffset * 0.04)) % vw) + vw) % vw;
       ctx.fillStyle = s.gold ? PALETTE.starGold : tw > 0.35 ? PALETTE.starBright : PALETTE.starDim;
-      ctx.fillRect(s.x, s.y, 1, 1);
+      ctx.fillRect(sx, s.y, 1, 1);
       if (s.big && tw > 0.5) {
         ctx.fillStyle = 'rgba(232, 248, 255, 0.6)';
-        ctx.fillRect(s.x - 1, s.y, 3, 1);
-        ctx.fillRect(s.x, s.y - 1, 1, 3);
+        ctx.fillRect(sx - 1, s.y, 3, 1);
+        ctx.fillRect(sx, s.y - 1, 1, 3);
       }
     }
 
-    // 2. Shimmering Aurora Borealis Ribbons
-    const boostAlpha = Math.min(0.45, auroraBoost * 0.35);
-    const ribbons = 2;
-    for (let r = 0; r < ribbons; r++) {
+    // 3. Shimmering Aurora Borealis Ribbons (slow upper sky parallax)
+    const boostAlpha = Math.min(0.42, auroraBoost * 0.32);
+    const auroraShift = baseOffset * 0.08;
+    for (let r = 0; r < 2; r++) {
       const cols = PALETTE.aurora[r];
       const step = 3;
       const baseTop = r === 0 ? Math.round(horizonY * 0.14) : Math.round(horizonY * 0.25);
       for (let x = 0; x < vw; x += step) {
+        const ax = x + auroraShift;
         const wave =
-          Math.sin(x * 0.014 + time * (0.45 + r * 0.18) + r * 2.1) * 14 +
-          Math.sin(x * 0.031 - time * 0.32 + r) * 6;
+          Math.sin(ax * 0.014 + time * (0.42 + r * 0.16) + r * 2.1) * 13 +
+          Math.sin(ax * 0.031 - time * 0.28 + r) * 5;
         const ribbonY = Math.round(baseTop + wave);
         const h = Math.round(
-          (20 + auroraBoost * 16) +
-          Math.sin(x * 0.025 + time * 0.7 + r * 1.4) * 9
+          (18 + auroraBoost * 15) +
+          Math.sin(ax * 0.025 + time * 0.65 + r * 1.4) * 8
         );
-        // Subtle pixel shimmer gap
-        const intensity = 0.32 + 0.28 * Math.sin(x * 0.045 - time * 0.9 + r * 2.5);
+        const intensity = 0.28 + 0.26 * Math.sin(ax * 0.042 - time * 0.85 + r * 2.5);
         if (intensity < 0.14) continue;
 
-        ctx.globalAlpha = Math.min(0.82, intensity * (r === 0 ? 0.58 : 0.42) + boostAlpha);
+        ctx.globalAlpha = Math.min(0.76, intensity * (r === 0 ? 0.52 : 0.38) + boostAlpha);
         ctx.fillStyle = cols[0];
         ctx.fillRect(x, ribbonY + Math.round(h * 0.55), step, Math.round(h * 0.45));
         ctx.fillStyle = cols[1];
@@ -1042,77 +1260,60 @@
     }
     ctx.globalAlpha = 1;
 
-    // 3. Re-draw Moon softly in front of upper aurora veil? Keep moon subtle glow ring
-    const { moonX, moonY } = sceneMetrics;
-    ctx.fillStyle = 'rgba(242, 251, 255, 0.12)';
-    ctx.fillRect(moonX - 2, moonY - 2, 4, 4);
+    // 4. Layered Parallax Mountain Ranges (Far soft peaks -> Midground cliffs & glaciers)
+    drawTiledLayer(farMtnCanvas, baseOffset * 0.16, horizonY - farMtnCanvas.height, farTileW);
+    drawTiledLayer(midMtnCanvas, baseOffset * 0.36, horizonY - midMtnCanvas.height, midTileW);
 
-    // 4. Water Reflections (Moon shimmer + Aurora mirror + Cabin amber glow)
+    // Subtle animated fjord mist band along waterline for crisp depth separation
+    ctx.fillStyle = 'rgba(176, 224, 238, 0.16)';
+    ctx.fillRect(0, horizonY - 2, vw, 3);
+
+    // 5. Frozen Fjord Water Reflections (Moon shimmer + Aurora mirror + icy sheen)
     const maxRefY = Math.min(vh - 10, layout.abacus.y - 6);
+    const { moonX } = sceneMetrics;
     for (let y = horizonY + 2; y < maxRefY; y += 2) {
       const depth = (y - horizonY) / Math.max(1, maxRefY - horizonY);
-      const ripple = Math.round(Math.sin(time * 2.6 + y * 0.45) * (2 + depth * 3));
+      const ripple = Math.round(Math.sin(time * 2.4 + y * 0.42) * (2 + depth * 3));
 
       // Moon shimmer ribbon
-      const mw = Math.max(2, Math.round(14 - depth * 6 + Math.sin(time * 3 + y) * 2));
-      ctx.fillStyle = depth < 0.4 ? 'rgba(220, 246, 252, 0.38)' : 'rgba(180, 226, 240, 0.22)';
+      const mw = Math.max(2, Math.round(14 - depth * 6 + Math.sin(time * 2.8 + y) * 2));
+      ctx.fillStyle = depth < 0.42 ? 'rgba(222, 246, 252, 0.34)' : 'rgba(182, 226, 240, 0.2)';
       ctx.fillRect(moonX - Math.floor(mw / 2) + ripple, y, mw, 1);
 
-      // Aurora tinted water reflection streaks
+      // Gentle drifting aurora reflection streaks
       if ((y & 3) === 0) {
-        const ax = Math.round(vw * 0.32 + Math.sin(time * 0.7 + y * 0.12) * 32);
-        const aw = 28 + Math.round(auroraBoost * 24);
-        ctx.fillStyle = `rgba(60, 232, 185, ${(0.12 + auroraBoost * 0.12).toFixed(2)})`;
+        const ax = Math.round((((vw * 0.38 - baseOffset * 0.12 + Math.sin(time * 0.65 + y * 0.12) * 26) % vw) + vw) % vw);
+        const aw = 26 + Math.round(auroraBoost * 22);
+        ctx.fillStyle = `rgba(70, 232, 192, ${(0.1 + auroraBoost * 0.1).toFixed(2)})`;
         ctx.fillRect(ax, y, aw, 1);
       }
-
-      // Warm cabin lantern shimmer
-      const lanternX = sceneMetrics.cabinX - 8;
-      if (depth < 0.55) {
-        const lw = Math.max(2, Math.round(7 - depth * 6));
-        ctx.fillStyle = 'rgba(255, 200, 95, 0.35)';
-        ctx.fillRect(lanternX - Math.floor(lw / 2) + ripple, y, lw, 1);
-      }
     }
 
-    // 5. Animated Waterfall Sparkles
-    const { waterfallX, waterfallTopY, waterfallBotY } = sceneMetrics;
-    for (let i = 0; i < waterfallDrops.length; i++) {
-      const d = waterfallDrops[i];
-      d.y += d.speed * dt;
-      if (d.y > waterfallBotY) {
-        d.y = waterfallTopY;
+    // 6. Seamless Parallax Icy Platforms & Wooden Abacus Stations along waterline
+    const stationShift = baseOffset * 0.58;
+    const stationBaseY = horizonY + 1;
+    icyStations.forEach((st) => {
+      const rawX = (((st.x - stationShift) % stationTileW) + stationTileW) % stationTileW;
+      // Draw wrapped copy seamlessly if entering from the right edge
+      const sx0 = Math.round(rawX - 80);
+      if (sx0 + st.w >= -18 && sx0 <= vw + 26) {
+        drawWoodenAbacusStation(st, sx0, stationBaseY, time);
       }
-      ctx.fillStyle = i % 2 === 0 ? PALETTE.waterfallFoam : PALETTE.waterfallLight;
-      ctx.fillRect(d.x, Math.round(d.y), 1, 3);
-    }
+      const sx1 = sx0 + stationTileW;
+      if (sx1 + st.w >= -18 && sx1 <= vw + 26) {
+        drawWoodenAbacusStation(st, sx1, stationBaseY, time);
+      }
+    });
 
-    // 6. Cabin Flickering Windows, Jetty Lantern & Chimney Smoke
-    const cabX = sceneMetrics.cabinX;
-    const cabY = sceneMetrics.cabinY;
-    const flicker = 0.78 + Math.sin(time * 5.2) * 0.12 + Math.sin(time * 13.7) * 0.08 + auroraBoost * 0.25;
-    ctx.fillStyle = flicker > 0.88 ? PALETTE.windowHot : PALETTE.windowGlow;
-    ctx.fillRect(cabX + 3, cabY - 6, 3, 3);
-    ctx.fillRect(cabX + 9, cabY - 6, 3, 3);
-    // Warm glow pixels around windows
-    ctx.fillStyle = `rgba(255, 203, 99, ${Math.min(0.45, flicker * 0.3).toFixed(2)})`;
-    ctx.fillRect(cabX + 2, cabY - 7, 5, 5);
-    ctx.fillRect(cabX + 8, cabY - 7, 5, 5);
-    // Jetty hanging lantern
-    ctx.fillStyle = PALETTE.windowHot;
-    ctx.fillRect(cabX - 8, horizonY - 8, 2, 2);
-    ctx.fillStyle = 'rgba(255, 210, 110, 0.32)';
-    ctx.fillRect(cabX - 10, horizonY - 10, 6, 6);
-
-    // Drifting chimney smoke puffs
-    if (Math.random() < dt * 2.2) {
-      smokePuffs.push({
-        x: cabX + 15,
-        y: cabY - 20,
-        size: 2,
-        life: 0,
-        maxLife: 2.6 + Math.random() * 1.2
-      });
+    // Chimney smoke drifting dead-center from the keeper hut station
+    if (Math.random() < dt * 2.0) {
+      const hutSt = icyStations.find((s) => s.hasHut);
+      if (hutSt) {
+        const hx = Math.round((((hutSt.x - stationShift) % stationTileW) + stationTileW) % stationTileW) - 80 + 39;
+        if (hx > -10 && hx < vw + 10) {
+          smokePuffs.push({ x: hx, y: stationBaseY - 28, size: 2, life: 0, maxLife: 2.5 + Math.random() });
+        }
+      }
     }
     for (let i = smokePuffs.length - 1; i >= 0; i--) {
       const sp = smokePuffs[i];
@@ -1123,52 +1324,37 @@
       }
       sp.y -= dt * 7;
       sp.x += dt * (4 + Math.sin(time + i) * 2);
-      const a = (1 - sp.life / sp.maxLife) * 0.42;
+      const a = (1 - sp.life / sp.maxLife) * 0.36;
       const sz = sp.size + Math.floor((sp.life / sp.maxLife) * 3);
-      ctx.fillStyle = `rgba(220, 238, 245, ${a.toFixed(2)})`;
+      ctx.fillStyle = `rgba(225, 242, 248, ${a.toFixed(2)})`;
       ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sz, Math.max(2, sz - 1));
     }
 
-    // 7. Drifting Ice Floes in the fjord channel
+    // 7. Drifting Translucent Ice Floes (layered depth parallax across frozen water)
     for (let i = 0; i < iceFloes.length; i++) {
       const f = iceFloes[i];
       f.x += f.speed * dt;
-      if (f.x > vw + 10) f.x = -f.w - 6;
-      if (f.x < -f.w - 10) f.x = vw + 6;
-      if (f.y < layout.abacus.y - 10) {
-        const fx = Math.round(f.x);
-        const fy = Math.round(f.y);
-        ctx.fillStyle = PALETTE.iceDark;
+      const wrapW = vw + 40;
+      const shift = baseOffset * (f.depth ? 0.68 : 0.46);
+      const fx = Math.round((((f.x - shift) % wrapW) + wrapW) % wrapW) - 20;
+      const fy = Math.round(f.y);
+      if (fy < layout.abacus.y - 10) {
+        ctx.fillStyle = f.depth ? 'rgba(62, 118, 146, 0.5)' : 'rgba(54, 104, 132, 0.36)';
         ctx.fillRect(fx, fy + f.h - 1, f.w, 2);
-        ctx.fillStyle = PALETTE.iceLight;
+        ctx.fillStyle = f.depth ? '#ddf4fa' : 'rgba(202, 236, 246, 0.72)';
         ctx.fillRect(fx + 1, fy, f.w - 2, f.h - 1);
       }
-    }
-
-    // 8. Bobbing Moored Nordic Rowboat
-    const bx = sceneMetrics.boatX;
-    const by = sceneMetrics.boatY + Math.round(Math.sin(time * 2.1) * 1.1);
-    if (by < layout.abacus.y - 12) {
-      ctx.fillStyle = 'rgba(20, 46, 68, 0.5)';
-      ctx.fillRect(bx - 2, by + 4, 24, 2);
-      ctx.fillStyle = PALETTE.woodDark;
-      ctx.fillRect(bx, by + 1, 20, 3);
-      ctx.fillStyle = PALETTE.woodMid;
-      ctx.fillRect(bx + 1, by, 18, 2);
-      // Curved Viking prow & stern
-      ctx.fillRect(bx - 1, by - 2, 2, 3);
-      ctx.fillRect(bx + 19, by - 2, 2, 3);
-      ctx.fillStyle = PALETTE.woodLight;
-      ctx.fillRect(bx + 4, by - 1, 12, 1);
     }
   }
 
   function renderSnow(time, dt) {
-    // 1. Parallax falling snowflakes
+    // 1. Parallax falling snowflakes (subtle depth drift across layers)
+    const driftBase = parallax.scroll * 0.25 + parallax.pan * 0.35;
     for (let i = 0; i < snowflakes.length; i++) {
       const f = snowflakes[i];
       f.y += f.speedY * dt;
-      f.x += (f.speedX + Math.sin(time * 1.05 + f.swayPhase) * f.swayAmp) * dt;
+      const windX = f.speedX - (0.8 + f.layer * 1.4);
+      f.x += (windX + Math.sin(time * 1.05 + f.swayPhase) * f.swayAmp) * dt;
       if (f.y > vh + 2) {
         f.y = -2;
         f.x = Math.random() * vw;
@@ -1176,7 +1362,8 @@
       if (f.x < -3) f.x = vw + 2;
       if (f.x > vw + 3) f.x = -2;
 
-      const fx = Math.round(f.x);
+      const pShift = f.layer === 0 ? 0.22 : f.layer === 1 ? 0.58 : 1.05;
+      const fx = Math.round((((f.x - driftBase * pShift) % vw) + vw) % vw);
       const fy = Math.round(f.y);
       if (f.layer === 0) {
         ctx.fillStyle = 'rgba(205, 236, 248, 0.45)';
@@ -2481,6 +2668,11 @@
      11. UPDATE LOOP
      ------------------------------------------------------------------------ */
   function update(dt) {
+    // Smooth continuous fjord parallax drift + gentle cursor look-ahead
+    const driftRate = state.screen === 'paused' ? 0.5 : state.screen === 'playing' ? 4.6 : 3.6;
+    parallax.scroll += dt * driftRate;
+    parallax.pan += (parallax.targetPan - parallax.pan) * Math.min(1, dt * 3.2);
+
     // Aurora shimmer gently fades back to serene ambient level
     state.auroraBoost = Math.max(0, state.auroraBoost - dt * 0.22);
 
@@ -2652,6 +2844,7 @@
     const { x, y } = toVirtualCoords(e.clientX, e.clientY);
     state.pointer.x = x;
     state.pointer.y = y;
+    parallax.targetPan = ((x / Math.max(1, vw)) - 0.5) * 30;
 
     if (state.drag) {
       state.drag.deltaX = x - state.drag.startX;
