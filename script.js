@@ -1670,6 +1670,8 @@
     hoveredBead: null, // { rod, bead }
     tutorialActive: false,
     tutorialPage: 0,
+    frictionBlend: save.friction === 'high' ? 1 : 0, // 0 = icy zero-friction, 1 = rough high-friction
+    frictionFlash: 0,
     inputMode: 'mouse', // 'mouse' | 'keyboard'
     score: 0,
     solved: 0,
@@ -2285,15 +2287,53 @@
     ctx.fillRect(fx + 2, fy + 2, fw - 4, 2);
     ctx.fillRect(fx + 2, fy + 2, 2, fh - 4);
 
-    // Inner recessed glacial-slate backing panel so glowing etched beads pop!
+    // Inner recessed glacial-slate backing panel (smoothly blends icy blue <-> rough frost!)
     const inX = fx + 6;
     const inY = fy + 6;
     const inW = fw - 12;
     const inH = fh - 12;
+    const fb = state.frictionBlend;
     ctx.fillStyle = '#0a192b';
     ctx.fillRect(inX, inY, inW, inH);
     ctx.fillStyle = '#112740';
     ctx.fillRect(inX + 1, inY + 1, inW - 2, inH - 2);
+
+    // Zero-friction icy blue aura & crystalline glide sheen
+    if (fb < 0.99) {
+      ctx.globalAlpha = (1 - fb) * 0.16;
+      ctx.fillStyle = '#4ad8ff';
+      ctx.fillRect(inX + 1, inY + 1, inW - 2, inH - 2);
+      const sheenX = inX + Math.round(((time * 90) % (inW + 40)) - 20);
+      ctx.globalAlpha = (1 - fb) * 0.22;
+      ctx.fillStyle = '#e8fbff';
+      ctx.fillRect(Math.max(inX + 1, sheenX), inY + 1, 8, inH - 2);
+      ctx.globalAlpha = 1;
+    }
+
+    // High-friction rough frosty speckled grit overlay
+    if (fb > 0.01) {
+      ctx.globalAlpha = fb * 0.16;
+      ctx.fillStyle = '#dce8f0';
+      for (let gx = inX + 4; gx < inX + inW - 4; gx += 12) {
+        for (let gy = inY + 4; gy < inY + inH - 4; gy += 9) {
+          const jitter = ((gx * 7 + gy * 13) % 5);
+          ctx.fillRect(gx + jitter, gy, 2, 1);
+          ctx.fillRect(gx, gy + 3, 1, 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Transition ripple border flash when switching friction modes
+    if (state.frictionFlash > 0) {
+      ctx.globalAlpha = state.frictionFlash * 0.65;
+      ctx.fillStyle = save.friction === 'high' ? '#ffe09e' : '#7ae8ff';
+      ctx.fillRect(fx - 2, fy - 2, fw + 4, 2);
+      ctx.fillRect(fx - 2, fy + fh, fw + 4, 2);
+      ctx.fillRect(fx - 2, fy, 2, fh);
+      ctx.fillRect(fx + fw, fy, 2, fh);
+      ctx.globalAlpha = 1;
+    }
     // Subtle vertical frost divider lines
     ctx.fillStyle = '#244b6e';
     ctx.fillRect(ab.badgeX + ab.badgeW + 2, inY + 2, 1, inH - 4);
@@ -2695,6 +2735,44 @@
     }
   }
 
+  function toggleFrictionMode() {
+    save.friction = save.friction === 'high' ? 'smooth' : 'high';
+    persistSave();
+    Sound.playButton();
+    state.frictionFlash = 1;
+
+    const isHigh = save.friction === 'high';
+    const ab = layout.abacus;
+    // Burst frost grit (high friction) or icy blue sparkles (zero-friction) along rails
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 8; i++) {
+        const px = ab.trackX + Math.random() * ab.trackW;
+        const py = ab.rodY[r] + (Math.random() * 10 - 5);
+        state.particles.push({
+          x: px,
+          y: py,
+          vx: (Math.random() - 0.5) * (isHigh ? 22 : 52),
+          vy: -10 - Math.random() * (isHigh ? 14 : 26),
+          life: 0,
+          maxLife: isHigh ? 0.35 + Math.random() * 0.2 : 0.45 + Math.random() * 0.25,
+          color: isHigh
+            ? (i % 2 === 0 ? '#e6edf2' : '#ffcf7d')
+            : (i % 2 === 0 ? '#7ae8ff' : '#ffffff'),
+          size: isHigh ? 2 : 1
+        });
+      }
+    }
+
+    state.popups.push({
+      x: vw / 2,
+      y: ab.y - 14,
+      text: isHigh ? 'HIGH-FRICTION · ROUGH FROST' : 'ZERO-FRICTION · ICY GLIDE',
+      color: isHigh ? '#ffd98a' : '#8ef4ff',
+      life: 0,
+      maxLife: 1.15
+    });
+  }
+
   function renderHUD() {
     const pad = isPortrait ? 6 : 10;
     const h = 20;
@@ -2734,17 +2812,7 @@
       : (isHighFric ? 'HIGH FRICTION' : 'SMOOTH GLIDE');
     const fricW = measurePixelText(fricLabel, 1) + 12;
     registerButton('friction-toggle', nextLeftX, pad, fricW, h, fricLabel, () => {
-      save.friction = isHighFric ? 'smooth' : 'high';
-      persistSave();
-      Sound.playButton();
-      state.popups.push({
-        x: vw / 2,
-        y: layout.abacus.y - 12,
-        text: save.friction === 'high' ? 'HIGH-FRICTION MODE' : 'SMOOTH GLIDE MODE',
-        color: save.friction === 'high' ? '#ffd98a' : '#8efce3',
-        life: 0,
-        maxLife: 1.05
-      });
+      toggleFrictionMode();
     }, { accent: isHighFric ? 'brass' : 'ice', scale: 1 });
 
     // Right side buttons: Mute & Pause
@@ -3312,6 +3380,13 @@
       state.shakeTime = Math.max(0, state.shakeTime - dt);
     }
 
+    // Smoothly interpolate visual friction blend & fade flash ring
+    const targetFric = save.friction === 'high' ? 1 : 0;
+    state.frictionBlend += (targetFric - state.frictionBlend) * Math.min(1, dt * 6.5);
+    if (state.frictionFlash > 0) {
+      state.frictionFlash = Math.max(0, state.frictionFlash - dt * 2.6);
+    }
+
     // Ambient playful bead sliding on the Title Screen
     if (state.screen === 'title') {
       state.titleDemoTimer += dt;
@@ -3738,17 +3813,7 @@
         break;
       case 'f':
       case 'F':
-        save.friction = save.friction === 'high' ? 'smooth' : 'high';
-        persistSave();
-        Sound.playButton();
-        state.popups.push({
-          x: vw / 2,
-          y: layout.abacus.y - 12,
-          text: save.friction === 'high' ? 'HIGH-FRICTION MODE' : 'SMOOTH GLIDE MODE',
-          color: save.friction === 'high' ? '#ffd98a' : '#8efce3',
-          life: 0,
-          maxLife: 1.05
-        });
+        toggleFrictionMode();
         break;
     }
   }
