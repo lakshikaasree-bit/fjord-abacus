@@ -1,0 +1,2565 @@
+/* ==========================================================================
+   FJORD ABACUS
+   A cozy pixel-art 2D HTML5 Canvas counting & arithmetic game
+   set on a serene frozen Nordic fjord under shimmering aurora borealis.
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------------
+     1. CONSTANTS & NORDIC PIXEL PALETTE
+     ------------------------------------------------------------------------ */
+  const STORAGE_KEY = 'fjord_abacus_save_v1';
+  const BEADS_PER_ROD = 9;
+  const ROD_META = [
+    {
+      place: 100,
+      label: '100',
+      name: 'SUN',
+      base: '#d9932b',
+      light: '#ffe07d',
+      mid: '#f0b23e',
+      dark: '#8d5318',
+      glow: '#ffd966',
+      text: '#ffe89a',
+      symbol: 'diamond'
+    },
+    {
+      place: 10,
+      label: '10',
+      name: 'ICE',
+      base: '#259d93',
+      light: '#8cf7df',
+      mid: '#3ecfb8',
+      dark: '#125958',
+      glow: '#62f0d4',
+      text: '#9afce7',
+      symbol: 'bar'
+    },
+    {
+      place: 1,
+      label: '1',
+      name: 'FIRE',
+      base: '#c9524c',
+      light: '#ffb3a3',
+      mid: '#e87266',
+      dark: '#782628',
+      glow: '#ff9685',
+      text: '#ffc2b6',
+      symbol: 'dot'
+    }
+  ];
+
+  const PALETTE = {
+    skyStops: ['#091022', '#0f1c38', '#172e52', '#22466a', '#356985', '#5590a3', '#84bdca'],
+    moonCore: '#f2fbff',
+    moonShade: '#cde8f2',
+    moonHalo: '#5690a8',
+    starBright: '#f4fbff',
+    starDim: '#9ec8dc',
+    starGold: '#ffe9aa',
+    aurora: [
+      ['#2be89f', '#60f7d4', '#38bdf8', '#9980fa'],
+      ['#1fd195', '#53e5c7', '#2da6e0', '#b77af5']
+    ],
+    farMtnDark: '#192e4b',
+    farMtnMid: '#244164',
+    farMtnSnow: '#c8e4ee',
+    farMtnSnowShade: '#8fb4c9',
+    cliffDark: '#112036',
+    cliffMid: '#1e3552',
+    cliffLight: '#2f4f72',
+    cliffSnow: '#d6eef5',
+    cliffSnowShade: '#9cc2d4',
+    pineDark: '#0f2930',
+    pineMid: '#1b4548',
+    pineLight: '#2d635d',
+    pineSnow: '#d7f0f5',
+    waterfallBase: '#72c8db',
+    waterfallLight: '#c8f3fa',
+    waterfallFoam: '#eefcff',
+    cabinWall: '#8f3734',
+    cabinWallDark: '#5e2122',
+    cabinRoof: '#e5f5f9',
+    cabinRoofShade: '#a7cad8',
+    cabinWood: '#4d3326',
+    windowGlow: '#ffcb63',
+    windowHot: '#fff1b5',
+    waterDeep: '#102840',
+    waterMid: '#193e5c',
+    waterLight: '#275c7a',
+    waterShimmer: '#5da6bc',
+    iceLight: '#d8f2f7',
+    iceMid: '#9cd0de',
+    iceDark: '#5c93ab',
+    woodDark: '#2c1c16',
+    woodMid: '#4f3326',
+    woodLight: '#754e38',
+    woodHi: '#9b6e4e',
+    brassDark: '#6b4c1d',
+    brassMid: '#b58432',
+    brassLight: '#ebc365',
+    brassHi: '#fff0ad',
+    ironDark: '#24303e',
+    ironMid: '#485b6e',
+    ironLight: '#829bb0',
+    panelBg: '#102035',
+    panelBgAlt: '#162d47',
+    textMain: '#eaf7fb',
+    textMuted: '#8eb4c7',
+    textGold: '#ffe184',
+    textMint: '#7cf5d8',
+    textCoral: '#ff9684',
+    heartFull: '#f2666b',
+    heartHi: '#ffbfc0',
+    heartEmpty: '#324861'
+  };
+
+  /* ------------------------------------------------------------------------
+     2. CUSTOM CRISP 5x7 PIXEL BITMAP FONT
+     ------------------------------------------------------------------------ */
+  const FONT_5X7 = {
+    '0': ['01110','10001','10011','10101','11001','10001','01110'],
+    '1': ['00100','01100','00100','00100','00100','00100','01110'],
+    '2': ['01110','10001','00001','00110','01000','10000','11111'],
+    '3': ['11110','00001','00001','01110','00001','00001','11110'],
+    '4': ['00010','00110','01010','10010','11111','00010','00010'],
+    '5': ['11111','10000','11110','00001','00001','10001','01110'],
+    '6': ['00110','01000','10000','11110','10001','10001','01110'],
+    '7': ['11111','00001','00010','00100','01000','01000','01000'],
+    '8': ['01110','10001','10001','01110','10001','10001','01110'],
+    '9': ['01110','10001','10001','01111','00001','00010','01100'],
+    'A': ['01110','10001','10001','11111','10001','10001','10001'],
+    'B': ['11110','10001','10001','11110','10001','10001','11110'],
+    'C': ['01110','10001','10000','10000','10000','10001','01110'],
+    'D': ['11100','10010','10001','10001','10001','10010','11100'],
+    'E': ['11111','10000','10000','11110','10000','10000','11111'],
+    'F': ['11111','10000','10000','11110','10000','10000','10000'],
+    'G': ['01110','10001','10000','10111','10001','10001','01111'],
+    'H': ['10001','10001','10001','11111','10001','10001','10001'],
+    'I': ['01110','00100','00100','00100','00100','00100','01110'],
+    'J': ['00111','00010','00010','00010','10010','10010','01100'],
+    'K': ['10001','10010','10100','11000','10100','10010','10001'],
+    'L': ['10000','10000','10000','10000','10000','10000','11111'],
+    'M': ['10001','11011','10101','10101','10001','10001','10001'],
+    'N': ['10001','11001','10101','10011','10001','10001','10001'],
+    'O': ['01110','10001','10001','10001','10001','10001','01110'],
+    'P': ['11110','10001','10001','11110','10000','10000','10000'],
+    'Q': ['01110','10001','10001','10001','10101','10010','01101'],
+    'R': ['11110','10001','10001','11110','10100','10010','10001'],
+    'S': ['01111','10000','10000','01110','00001','00001','11110'],
+    'T': ['11111','00100','00100','00100','00100','00100','00100'],
+    'U': ['10001','10001','10001','10001','10001','10001','01110'],
+    'V': ['10001','10001','10001','10001','10001','01010','00100'],
+    'W': ['10001','10001','10001','10101','10101','11011','10001'],
+    'X': ['10001','10001','01010','00100','01010','10001','10001'],
+    'Y': ['10001','10001','01010','00100','00100','00100','00100'],
+    'Z': ['11111','00001','00010','00100','01000','10000','11111'],
+    '+': ['00000','00100','00100','11111','00100','00100','00000'],
+    '-': ['00000','00000','00000','11111','00000','00000','00000'],
+    '−': ['00000','00000','00000','11111','00000','00000','00000'],
+    '×': ['00000','10001','01010','00100','01010','10001','00000'],
+    '=': ['00000','00000','11111','00000','11111','00000','00000'],
+    ':': ['00000','00100','00100','00000','00100','00100','00000'],
+    '.': ['00000','00000','00000','00000','00000','01100','01100'],
+    ',': ['00000','00000','00000','00000','00100','00100','01000'],
+    '!': ['00100','00100','00100','00100','00100','00000','00100'],
+    '?': ['01110','10001','00001','00110','00100','00000','00100'],
+    '/': ['00001','00010','00010','00100','01000','01000','10000'],
+    '%': ['11001','11010','00010','00100','01000','01011','10011'],
+    '[': ['01110','01000','01000','01000','01000','01000','01110'],
+    ']': ['01110','00010','00010','00010','00010','00010','01110'],
+    '(': ['00010','00100','01000','01000','01000','00100','00010'],
+    ')': ['01000','00100','00010','00010','00010','00100','01000'],
+    '·': ['00000','00000','00000','00100','00000','00000','00000'],
+    '<': ['00010','00100','01000','10000','01000','00100','00010'],
+    '>': ['01000','00100','00010','00001','00010','00100','01000'],
+    '↑': ['00100','01110','10101','00100','00100','00100','00100'],
+    '↓': ['00100','00100','00100','00100','10101','01110','00100'],
+    ' ': ['00000','00000','00000','00000','00000','00000','00000']
+  };
+
+  function measurePixelText(text, scale = 1, tracking = 1) {
+    const str = String(text).toUpperCase();
+    if (!str.length) return 0;
+    return str.length * (5 + tracking) * scale - tracking * scale;
+  }
+
+  function drawPixelText(ctx, text, x, y, color, scale = 1, align = 'left', shadow = null, tracking = 1) {
+    const str = String(text).toUpperCase();
+    const width = measurePixelText(str, scale, tracking);
+    let drawX = Math.round(x);
+    if (align === 'center') drawX = Math.round(x - width / 2);
+    else if (align === 'right') drawX = Math.round(x - width);
+    const drawY = Math.round(y);
+
+    if (shadow) {
+      ctx.fillStyle = shadow;
+      let sx = drawX;
+      for (let i = 0; i < str.length; i++) {
+        const glyph = FONT_5X7[str[i]] || FONT_5X7[' '];
+        for (let r = 0; r < 7; r++) {
+          const row = glyph[r];
+          for (let c = 0; c < 5; c++) {
+            if (row[c] === '1') {
+              ctx.fillRect(sx + c * scale, drawY + r * scale + scale, scale, scale);
+            }
+          }
+        }
+        sx += (5 + tracking) * scale;
+      }
+    }
+
+    ctx.fillStyle = color;
+    let cx = drawX;
+    for (let i = 0; i < str.length; i++) {
+      const glyph = FONT_5X7[str[i]] || FONT_5X7[' '];
+      for (let r = 0; r < 7; r++) {
+        const row = glyph[r];
+        for (let c = 0; c < 5; c++) {
+          if (row[c] === '1') {
+            ctx.fillRect(cx + c * scale, drawY + r * scale, scale, scale);
+          }
+        }
+      }
+      cx += (5 + tracking) * scale;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     3. PERSISTENCE (localStorage)
+     ------------------------------------------------------------------------ */
+  const defaultSave = { bestScore: 0, bestStreak: 0, muted: false, mode: 'voyage', showSum: true };
+  let save = { ...defaultSave };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) save = { ...defaultSave, ...JSON.parse(raw) };
+    } catch (_) {
+      save = { ...defaultSave };
+    }
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch (_) {
+      // Storage unavailable (private mode, etc.)
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     4. PROCEDURAL NORDIC WEB AUDIO SYNTH
+     ------------------------------------------------------------------------ */
+  const Sound = (() => {
+    let ctx = null;
+    let noiseBuffer = null;
+
+    function ensure() {
+      if (save.muted) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        ctx = new AudioCtx();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (!noiseBuffer && ctx) {
+        const len = Math.floor(ctx.sampleRate * 0.08);
+        noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        }
+      }
+      return ctx;
+    }
+
+    function playClack(rodIndex = 2, count = 1) {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      const baseFreq = rodIndex === 0 ? 310 : rodIndex === 1 ? 420 : 540;
+      const hits = Math.min(3, Math.max(1, count));
+      for (let i = 0; i < hits; i++) {
+        const t = now + i * 0.026;
+        // Woody resonant tap
+        const osc = a.createOscillator();
+        const gain = a.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * (1 + i * 0.08) + (Math.random() * 25 - 12), t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42, t + 0.045);
+        gain.gain.setValueAtTime(0.11 / hits + 0.04, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(gain);
+        gain.connect(a.destination);
+        osc.start(t);
+        osc.stop(t + 0.06);
+
+        // Crisp bead click transient
+        if (noiseBuffer) {
+          const src = a.createBufferSource();
+          const filter = a.createBiquadFilter();
+          const nGain = a.createGain();
+          src.buffer = noiseBuffer;
+          filter.type = 'bandpass';
+          filter.frequency.value = baseFreq * 3.1;
+          filter.Q.value = 3.2;
+          nGain.gain.setValueAtTime(0.09, t);
+          nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+          src.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(a.destination);
+          src.start(t);
+        }
+      }
+    }
+
+    function playSolve(streak = 1) {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      // Nordic pentatonic scale (D minor / F major crystalline chime)
+      const scale = [587.33, 659.25, 698.46, 880.0, 987.77, 1174.66, 1318.51];
+      const rootIdx = Math.min(scale.length - 3, Math.floor((streak - 1) / 2));
+      const notes = [scale[rootIdx], scale[rootIdx + 1], scale[rootIdx + 2]];
+      notes.forEach((freq, idx) => {
+        const t = now + idx * 0.065;
+        const osc = a.createOscillator();
+        const overtone = a.createOscillator();
+        const gain = a.createGain();
+        osc.type = 'sine';
+        overtone.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        overtone.frequency.setValueAtTime(freq * 2, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+        const oGain = a.createGain();
+        oGain.gain.value = 0.25;
+        osc.connect(gain);
+        overtone.connect(oGain);
+        oGain.connect(gain);
+        gain.connect(a.destination);
+        osc.start(t);
+        overtone.start(t);
+        osc.stop(t + 0.45);
+        overtone.stop(t + 0.45);
+      });
+    }
+
+    function playReset() {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      for (let i = 0; i < 4; i++) {
+        const t = now + i * 0.028;
+        const osc = a.createOscillator();
+        const gain = a.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(580 - i * 80, t);
+        osc.frequency.exponentialRampToValueAtTime(190, t + 0.045);
+        gain.gain.setValueAtTime(0.07, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        osc.connect(gain);
+        gain.connect(a.destination);
+        osc.start(t);
+        osc.stop(t + 0.055);
+      }
+    }
+
+    function playError() {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      const osc = a.createOscillator();
+      const gain = a.createGain();
+      osc.type = 'sawtooth';
+      const filter = a.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 420;
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(115, now + 0.16);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(a.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    function playMiss() {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      [280, 210].forEach((freq, i) => {
+        const t = now + i * 0.11;
+        const osc = a.createOscillator();
+        const gain = a.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.24);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+        osc.connect(gain);
+        gain.connect(a.destination);
+        osc.start(t);
+        osc.stop(t + 0.28);
+      });
+    }
+
+    function playButton() {
+      const a = ensure();
+      if (!a) return;
+      const now = a.currentTime;
+      const osc = a.createOscillator();
+      const gain = a.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.045);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(a.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    }
+
+    return { ensure, playClack, playSolve, playReset, playError, playMiss, playButton };
+  })();
+
+  /* ------------------------------------------------------------------------
+     5. CANVAS & RESPONSIVE VIRTUAL PIXEL VIEWPORT
+     ------------------------------------------------------------------------ */
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d', { alpha: false });
+
+  let vw = 640;
+  let vh = 360;
+  let isPortrait = false;
+  let layout = {};
+  let buttons = [];
+  let hoveredButtonId = null;
+
+  // Deterministic seeded PRNG for consistent scenic fjord generation
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let stars = [];
+  let snowflakes = [];
+  let iceFloes = [];
+  let smokePuffs = [];
+  let waterfallDrops = [];
+  let sceneMetrics = {};
+
+  function resizeCanvas() {
+    const cw = window.innerWidth;
+    const ch = window.innerHeight;
+    isPortrait = ch > cw * 1.05;
+
+    if (isPortrait) {
+      // Cozy crisp portrait pixel grid that fills phones nicely
+      const targetW = cw < 420 ? 276 : 320;
+      vw = targetW;
+      vh = Math.max(440, Math.round((targetW * ch) / Math.max(1, cw)));
+    } else {
+      // Crisp integer pixel scale for desktop & tablets
+      const scale = Math.max(2, Math.floor(Math.min(cw / 480, ch / 300)));
+      vw = Math.max(380, Math.round(cw / scale));
+      vh = Math.max(250, Math.round(ch / scale));
+    }
+
+    canvas.width = vw;
+    canvas.height = vh;
+    bgCanvas.width = vw;
+    bgCanvas.height = vh;
+
+    ctx.imageSmoothingEnabled = false;
+    bgCtx.imageSmoothingEnabled = false;
+
+    computeLayout();
+    generateSceneData();
+    bakeStaticBackdrop();
+  }
+
+  function computeLayout() {
+    const horizonY = Math.round(vh * (isPortrait ? 0.35 : 0.35));
+    const waterBottomY = Math.round(vh * (isPortrait ? 0.56 : 0.62));
+
+    // Abacus sizing responsive to both wide & tall viewports
+    const padX = isPortrait ? 10 : Math.max(16, Math.round(vw * 0.06));
+    const maxFrameW = isPortrait ? vw - padX * 2 : Math.min(vw - padX * 2, 460);
+    const frameW = Math.max(248, maxFrameW);
+    const frameH = isPortrait
+      ? Math.min(198, Math.max(158, Math.round(vh * 0.33)))
+      : Math.min(138, Math.max(106, Math.round(vh * 0.34)));
+
+    const frameX = Math.round((vw - frameW) / 2);
+    const footerH = isPortrait ? 30 : 24;
+    const frameBottomMargin = isPortrait
+      ? Math.max(16, Math.round(vh * 0.04))
+      : Math.max(18, Math.round(vh * 0.05));
+    const maxSafeFrameY = vh - frameH - footerH - 8;
+    const frameY = Math.min(maxSafeFrameY, Math.max(horizonY + 44, vh - frameH - footerH - frameBottomMargin));
+
+    const badgeW = isPortrait ? 30 : 40;
+    const tallyW = isPortrait ? 24 : 30;
+    const innerPadX = isPortrait ? 8 : 10;
+    const innerPadY = isPortrait ? 12 : 9;
+
+    const trackX = frameX + innerPadX + badgeW + 6;
+    const trackRight = frameX + frameW - innerPadX - tallyW - 6;
+    const trackW = Math.max(140, trackRight - trackX);
+    const trackY = frameY + innerPadY;
+    const trackH = frameH - innerPadY * 2;
+    const rodSpacing = trackH / 3;
+
+    // Bead dimensions sized so 9 active beads + generous gap always fit cleanly!
+    const beadGap = Math.max(14, Math.round(trackW * 0.14));
+    const maxBeadW = Math.floor((trackW - beadGap - (BEADS_PER_ROD - 1) * 1) / BEADS_PER_ROD);
+    const beadW = Math.max(9, Math.min(isPortrait ? 15 : 22, maxBeadW));
+    const beadH = Math.max(14, Math.min(isPortrait ? 24 : 23, Math.round(rodSpacing * 0.66)));
+    const beadStride = beadW + 1;
+
+    // Lantern glides cleanly in the open fjord channel above the abacus
+    const channelGap = frameY - horizonY;
+    const lanternY = Math.round(
+      Math.min(frameY - 28, Math.max(36, horizonY + Math.max(10, channelGap * 0.36)))
+    );
+
+    layout = {
+      horizonY,
+      waterBottomY,
+      lanternY,
+      abacus: {
+        x: frameX,
+        y: frameY,
+        w: frameW,
+        h: frameH,
+        footerY: frameY + frameH + 3,
+        footerH,
+        badgeX: frameX + innerPadX,
+        badgeW,
+        tallyX: frameX + frameW - innerPadX - tallyW,
+        tallyW,
+        trackX,
+        trackW,
+        trackRight,
+        trackY,
+        trackH,
+        rodSpacing,
+        beadW,
+        beadH,
+        beadStride,
+        rodY: [0, 1, 2].map((i) => Math.round(trackY + rodSpacing * (i + 0.5)))
+      }
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+     6. FROZEN FJORD PIXEL-ART SCENE
+     ------------------------------------------------------------------------ */
+  function generateSceneData() {
+    const rand = mulberry32(42077);
+    const { horizonY } = layout;
+
+    // Stars
+    stars = [];
+    const starCount = Math.round((vw * horizonY) / 1450);
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
+        x: Math.floor(rand() * vw),
+        y: Math.floor(rand() * (horizonY - 12)),
+        phase: rand() * Math.PI * 2,
+        speed: 1.2 + rand() * 2.2,
+        big: rand() > 0.87,
+        gold: rand() > 0.8
+      });
+    }
+
+    // Snowflakes (3 depth planes)
+    snowflakes = [];
+    const flakeCount = Math.min(110, Math.round((vw * vh) / 2300));
+    for (let i = 0; i < flakeCount; i++) {
+      const layer = rand() < 0.55 ? 0 : rand() < 0.88 ? 1 : 2;
+      snowflakes.push({
+        x: rand() * vw,
+        y: rand() * vh,
+        layer,
+        speedY: 8 + layer * 9 + rand() * 6,
+        speedX: -4 - layer * 3 + rand() * 5,
+        swayPhase: rand() * Math.PI * 2,
+        swayAmp: 3 + layer * 3
+      });
+    }
+
+    // Drifting pixel ice floes in the fjord channel
+    iceFloes = [];
+    const floeCount = isPortrait ? 4 : 6;
+    for (let i = 0; i < floeCount; i++) {
+      iceFloes.push({
+        x: rand() * vw,
+        y: horizonY + 8 + rand() * (vh * 0.14),
+        w: 14 + Math.floor(rand() * 28),
+        h: 3 + Math.floor(rand() * 3),
+        speed: (rand() > 0.5 ? 1 : -1) * (1.8 + rand() * 2.5)
+      });
+    }
+
+    // Scenic key positions for cabin, waterfall & moon
+    sceneMetrics = {
+      moonX: Math.round(vw * (isPortrait ? 0.77 : 0.73)),
+      moonY: Math.round(horizonY * 0.34),
+      moonR: isPortrait ? 11 : 14,
+      waterfallX: Math.round(vw * 0.17),
+      waterfallTopY: Math.round(horizonY * 0.55),
+      waterfallBotY: horizonY + 2,
+      cabinX: Math.round(vw * (isPortrait ? 0.73 : 0.82)),
+      cabinY: horizonY - 12,
+      boatX: Math.round(vw * (isPortrait ? 0.27 : 0.29)),
+      boatY: horizonY + 11
+    };
+
+    // Animated waterfall droplets
+    waterfallDrops = [];
+    for (let i = 0; i < 20; i++) {
+      waterfallDrops.push({
+        x: sceneMetrics.waterfallX + Math.floor(rand() * 8),
+        y: sceneMetrics.waterfallTopY + rand() * (sceneMetrics.waterfallBotY - sceneMetrics.waterfallTopY),
+        speed: 18 + rand() * 14
+      });
+    }
+
+    smokePuffs = [];
+  }
+
+  // Bayer 2x2 / 4x4 inspired pixel dithering helper for atmospheric gradients
+  function ditheredBand(c, x, y, w, h, colorA, colorB, ratio) {
+    c.fillStyle = colorA;
+    c.fillRect(x, y, w, h);
+    if (ratio <= 0) return;
+    c.fillStyle = colorB;
+    for (let py = y; py < y + h; py++) {
+      for (let px = x; px < x + w; px++) {
+        const bayer = ((px & 1) * 2 + (py & 1) * 3) % 4;
+        if (bayer / 4 < ratio) {
+          c.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
+
+  function drawPineTree(c, cx, baseY, height, rand) {
+    const trunkH = Math.max(2, Math.floor(height * 0.18));
+    c.fillStyle = PALETTE.woodDark;
+    c.fillRect(cx, baseY - trunkH, 2, trunkH);
+
+    const tiers = Math.max(2, Math.floor(height / 5));
+    let y = baseY - trunkH;
+    for (let t = 0; t < tiers; t++) {
+      const progress = t / tiers;
+      const tierW = Math.max(3, Math.round((height * 0.56) * (1 - progress * 0.65)));
+      const tierH = Math.max(4, Math.round(height * 0.34));
+      for (let r = 0; r < tierH; r++) {
+        const rw = Math.max(1, Math.round(tierW * (1 - r / tierH)));
+        const lx = cx + 1 - Math.floor(rw / 2);
+        const ry = y - r;
+        c.fillStyle = r === tierH - 1 || (rand && rand() > 0.6 && r > tierH / 2)
+          ? PALETTE.pineSnow
+          : r % 2 === 0 ? PALETTE.pineDark : PALETTE.pineMid;
+        c.fillRect(lx, ry, rw, 1);
+        if (rw >= 3 && r < tierH - 1) {
+          c.fillStyle = PALETTE.pineLight;
+          c.fillRect(lx + rw - 1, ry, 1, 1);
+        }
+      }
+      y -= Math.max(2, tierH - 2);
+    }
+  }
+
+  function bakeStaticBackdrop() {
+    const c = bgCtx;
+    const { horizonY } = layout;
+    const rand = mulberry32(99123);
+
+    // 1. Stepped Dithered Arctic Twilight Sky
+    const stops = PALETTE.skyStops;
+    const bandH = Math.ceil(horizonY / stops.length);
+    for (let i = 0; i < stops.length; i++) {
+      const y = i * bandH;
+      const h = Math.min(bandH, horizonY - y);
+      if (h <= 0) break;
+      const next = stops[Math.min(stops.length - 1, i + 1)];
+      c.fillStyle = stops[i];
+      c.fillRect(0, y, vw, h);
+      if (i < stops.length - 1 && h >= 6) {
+        ditheredBand(c, 0, y + h - 4, vw, 4, stops[i], next, 0.5);
+        ditheredBand(c, 0, y + h - 2, vw, 2, stops[i], next, 0.75);
+      }
+    }
+
+    // 2. Pale Polar Moon Halo & Cratered Pixel Moon
+    const { moonX, moonY, moonR } = sceneMetrics;
+    for (let dy = -moonR * 2.2; dy <= moonR * 2.2; dy++) {
+      for (let dx = -moonR * 2.2; dx <= moonR * 2.2; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d <= moonR) continue;
+        if (d <= moonR * 1.45 && ((dx + dy) & 1) === 0) {
+          c.fillStyle = 'rgba(143, 198, 207, 0.25)';
+          c.fillRect(moonX + dx, moonY + dy, 1, 1);
+        } else if (d <= moonR * 2.05 && (dx & 1) === 0 && (dy & 1) === 0) {
+          c.fillStyle = 'rgba(110, 170, 190, 0.14)';
+          c.fillRect(moonX + dx, moonY + dy, 1, 1);
+        }
+      }
+    }
+    for (let dy = -moonR; dy <= moonR; dy++) {
+      for (let dx = -moonR; dx <= moonR; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d <= moonR) {
+          c.fillStyle = dx > moonR * 0.25 || dy > moonR * 0.35 ? PALETTE.moonShade : PALETTE.moonCore;
+          c.fillRect(moonX + dx, moonY + dy, 1, 1);
+        }
+      }
+    }
+    // Subtle moon craters
+    c.fillStyle = '#b4d6e3';
+    c.fillRect(moonX - 4, moonY - 3, 3, 2);
+    c.fillRect(moonX + 2, moonY + 1, 4, 3);
+    c.fillRect(moonX - 2, moonY + 5, 2, 2);
+
+    // 3. Distant Fjord Mountain Range (Atmospheric Snow Peaks)
+    const farHeights = new Array(vw);
+    const peakCount = isPortrait ? 4 : 6;
+    const peaks = [];
+    for (let i = 0; i <= peakCount; i++) {
+      peaks.push({
+        x: (i / peakCount) * vw + (rand() - 0.5) * 24,
+        h: 22 + rand() * (horizonY * 0.42)
+      });
+    }
+    for (let x = 0; x < vw; x++) {
+      let maxH = 10;
+      for (let p = 0; p < peaks.length; p++) {
+        const dist = Math.abs(x - peaks[p].x);
+        const slope = 0.62 + (p % 2) * 0.18;
+        const h = peaks[p].h - dist * slope + Math.sin(x * 0.17 + p) * 2;
+        if (h > maxH) maxH = h;
+      }
+      // Subtle dip in the middle so the fjord valley opens toward the aurora
+      const centerDist = Math.abs(x - vw * 0.52) / (vw * 0.5);
+      const valley = 0.48 + 0.52 * Math.min(1, centerDist * 1.15);
+      farHeights[x] = Math.round(maxH * valley);
+    }
+
+    for (let x = 0; x < vw; x++) {
+      const mh = farHeights[x];
+      const topY = horizonY - mh;
+      c.fillStyle = PALETTE.farMtnMid;
+      c.fillRect(x, topY, 1, mh);
+      // Shaded west slope
+      const slope = x > 0 ? farHeights[x] - farHeights[x - 1] : 0;
+      if (slope > 0) {
+        c.fillStyle = PALETTE.farMtnDark;
+        c.fillRect(x, topY + 2, 1, mh - 2);
+      }
+      // Moonlit snow cap
+      const snowDepth = Math.max(2, Math.min(11, Math.round(mh * 0.28 + Math.sin(x * 0.23) * 2)));
+      c.fillStyle = slope > 0 ? PALETTE.farMtnSnowShade : PALETTE.farMtnSnow;
+      c.fillRect(x, topY, 1, snowDepth);
+    }
+
+    // 4. Steep Midground Framing Fjord Cliffs (Left & Right)
+    // Left cliff plunging dramatically into the frozen fjord
+    const leftEdge = Math.round(vw * (isPortrait ? 0.30 : 0.28));
+    for (let x = 0; x < leftEdge; x++) {
+      const t = x / leftEdge;
+      const cliffH = Math.round(
+        (1 - Math.pow(t, 1.55)) * horizonY * 0.72 +
+        Math.sin(x * 0.14) * 3 +
+        (t < 0.72 ? 12 : 0)
+      );
+      if (cliffH <= 0) continue;
+      const topY = horizonY - cliffH;
+      c.fillStyle = x % 7 < 2 ? PALETTE.cliffDark : PALETTE.cliffMid;
+      c.fillRect(x, topY, 1, cliffH + 2);
+      // Faceted light ledges facing the moon
+      if (t > 0.45 && ((x + topY) % 9 < 3)) {
+        c.fillStyle = PALETTE.cliffLight;
+        c.fillRect(x, topY + 4, 1, Math.max(1, cliffH - 6));
+      }
+      // Thick snow cornice along the cliff crest
+      c.fillStyle = t > 0.65 ? PALETTE.cliffSnowShade : PALETTE.cliffSnow;
+      c.fillRect(x, topY, 1, 3 + (x % 3 === 0 ? 1 : 0));
+    }
+
+    // Frozen waterfall carved down the left cliff
+    const wfX = sceneMetrics.waterfallX;
+    const wfTop = sceneMetrics.waterfallTopY;
+    const wfBot = sceneMetrics.waterfallBotY;
+    c.fillStyle = PALETTE.waterfallBase;
+    c.fillRect(wfX, wfTop, 9, wfBot - wfTop);
+    c.fillStyle = PALETTE.waterfallLight;
+    c.fillRect(wfX + 2, wfTop, 2, wfBot - wfTop);
+    c.fillRect(wfX + 6, wfTop + 2, 1, wfBot - wfTop - 2);
+    // Icy rim mist at waterfall base
+    c.fillStyle = PALETTE.waterfallFoam;
+    c.fillRect(wfX - 3, wfBot - 2, 15, 2);
+    c.fillRect(wfX - 1, wfBot - 4, 11, 2);
+
+    // Right cliff & snowy cabin shelf
+    const rightStart = Math.round(vw * (isPortrait ? 0.60 : 0.68));
+    for (let x = rightStart; x < vw; x++) {
+      const t = (x - rightStart) / (vw - rightStart);
+      let cliffH = Math.round(Math.pow(t, 1.35) * horizonY * 0.66 + Math.cos(x * 0.12) * 2);
+      // Flatten a cozy ledge for the red Nordic cabin
+      const distCabin = Math.abs(x - (sceneMetrics.cabinX + 10));
+      if (distCabin < 24) {
+        cliffH = 12;
+      }
+      if (cliffH <= 0) continue;
+      const topY = horizonY - cliffH;
+      c.fillStyle = t < 0.35 ? PALETTE.cliffLight : PALETTE.cliffMid;
+      c.fillRect(x, topY, 1, cliffH + 2);
+      if (t > 0.6 && ((x * 3 + topY) % 8 < 3)) {
+        c.fillStyle = PALETTE.cliffDark;
+        c.fillRect(x, topY + 4, 1, Math.max(1, cliffH - 5));
+      }
+      c.fillStyle = PALETTE.cliffSnow;
+      c.fillRect(x, topY, 1, 3 + (x % 4 === 0 ? 1 : 0));
+    }
+
+    // 5. Pixel Snow-Dusted Nordic Pine Trees along cliff ledges
+    const leftTreeSpots = [0.03, 0.08, 0.12, 0.24, 0.26];
+    leftTreeSpots.forEach((frac, i) => {
+      const tx = Math.round(vw * frac);
+      const t = tx / leftEdge;
+      const ch = Math.round((1 - Math.pow(Math.min(1, t), 1.55)) * horizonY * 0.72 + (t < 0.72 ? 12 : 0));
+      drawPineTree(c, tx, horizonY - ch + 2, 13 + (i % 3) * 5, rand);
+    });
+    const rightTreeSpots = [0.71, 0.89, 0.93, 0.97];
+    rightTreeSpots.forEach((frac, i) => {
+      const tx = Math.round(vw * frac);
+      if (Math.abs(tx - (sceneMetrics.cabinX + 10)) < 18) return;
+      const t = Math.max(0, (tx - rightStart) / (vw - rightStart));
+      const ch = Math.round(Math.pow(t, 1.35) * horizonY * 0.66);
+      drawPineTree(c, tx, horizonY - ch + 2, 12 + (i % 3) * 5, rand);
+    });
+
+    // 6. Cozy Red Nordic Rorbu (Fjord Stilt Cabin)
+    const cabX = sceneMetrics.cabinX;
+    const cabY = sceneMetrics.cabinY;
+    // Wooden jetty & stilts
+    c.fillStyle = PALETTE.cabinWood;
+    c.fillRect(cabX - 10, horizonY - 2, 34, 2);
+    c.fillRect(cabX - 8, horizonY, 2, 4);
+    c.fillRect(cabX + 2, horizonY, 2, 4);
+    c.fillRect(cabX + 18, horizonY, 2, 4);
+    // Tiny lantern post on jetty
+    c.fillStyle = PALETTE.woodDark;
+    c.fillRect(cabX - 8, horizonY - 8, 1, 6);
+    // Cabin body
+    c.fillStyle = PALETTE.cabinWallDark;
+    c.fillRect(cabX, cabY - 9, 20, 10);
+    c.fillStyle = PALETTE.cabinWall;
+    c.fillRect(cabX + 1, cabY - 9, 13, 10);
+    // Vertical plank detail
+    c.fillStyle = PALETTE.cabinWallDark;
+    for (let px = 3; px < 14; px += 3) {
+      c.fillRect(cabX + px, cabY - 8, 1, 9);
+    }
+    // Snow-laden pitched gable roof
+    for (let r = 0; r < 6; r++) {
+      c.fillStyle = r < 3 ? PALETTE.cabinRoof : PALETTE.cabinRoofShade;
+      c.fillRect(cabX - 2 + r * 2, cabY - 10 - r, 24 - r * 4, 2);
+    }
+    // Stone chimney
+    c.fillStyle = PALETTE.ironDark;
+    c.fillRect(cabX + 14, cabY - 17, 4, 6);
+    c.fillStyle = PALETTE.cabinRoof;
+    c.fillRect(cabX + 13, cabY - 18, 6, 1);
+
+    // 7. Frozen Fjord Water Gradient
+    const waterH = vh - horizonY;
+    for (let y = 0; y < waterH; y++) {
+      const py = horizonY + y;
+      const t = y / waterH;
+      if (t < 0.16) c.fillStyle = PALETTE.waterLight;
+      else if (t < 0.34) c.fillStyle = PALETTE.waterMid;
+      else if (t < 0.56) c.fillStyle = '#14324d';
+      else c.fillStyle = PALETTE.waterDeep;
+      c.fillRect(0, py, vw, 1);
+      if (y % 9 === 0 && t < 0.45) {
+        c.fillStyle = 'rgba(130, 205, 224, 0.08)';
+        c.fillRect(0, py, vw, 1);
+      }
+    }
+
+    // Foreground cracked frozen ice shelf where the abacus rests
+    const shelfY = Math.round(layout.abacus.y - 6);
+    for (let x = 0; x < vw; x++) {
+      const jag = Math.round(Math.sin(x * 0.055) * 4 + Math.cos(x * 0.13) * 2);
+      const sy = shelfY + jag;
+      c.fillStyle = PALETTE.iceMid;
+      c.fillRect(x, sy, 1, vh - sy);
+      c.fillStyle = PALETTE.iceLight;
+      c.fillRect(x, sy, 1, 3);
+      c.fillStyle = PALETTE.iceDark;
+      c.fillRect(x, sy + 3, 1, 2);
+      // Darker frosted depth toward bottom edge
+      if (vh - sy > 24) {
+        ditheredBand(c, x, sy + 20, 1, vh - (sy + 20), PALETTE.iceMid, '#6aa3ba', 0.45);
+      }
+    }
+
+    // Geometric pixel ice crack lines across the foreground shelf
+    c.fillStyle = '#6da6bc';
+    for (let i = 0; i < 8; i++) {
+      let cx = Math.floor(rand() * vw);
+      let cy = shelfY + 10 + Math.floor(rand() * (vh - shelfY - 14));
+      for (let s = 0; s < 14; s++) {
+        c.fillRect(cx, cy, 2, 1);
+        cx += rand() > 0.35 ? 2 : -1;
+        cy += rand() > 0.5 ? 1 : 0;
+        if (cy >= vh - 2) break;
+      }
+    }
+    // Crisp white snowbanks anchoring bottom corners
+    for (let x = 0; x < vw; x++) {
+      const leftBank = Math.max(0, 18 - x * 0.25 + Math.sin(x * 0.15) * 2);
+      const rightBank = Math.max(0, 18 - (vw - x) * 0.25 + Math.cos(x * 0.14) * 2);
+      const h = Math.round(Math.max(leftBank, rightBank));
+      if (h > 0) {
+        c.fillStyle = '#e7f6fa';
+        c.fillRect(x, vh - h, 1, h);
+        c.fillStyle = '#b9dde8';
+        c.fillRect(x, vh - Math.max(1, h - 3), 1, Math.max(1, h - 3));
+      }
+    }
+
+    // Soft shoreline ice edge along left/right cliff bases
+    c.fillStyle = PALETTE.iceLight;
+    c.fillRect(0, horizonY, Math.round(leftEdge * 0.92), 2);
+    c.fillRect(Math.round(rightStart * 1.03), horizonY, vw, 2);
+  }
+
+  function renderAnimatedBackdrop(time, dt, auroraBoost) {
+    // Blit pre-baked fjord scene
+    ctx.drawImage(bgCanvas, 0, 0);
+
+    const { horizonY } = layout;
+
+    // 1. Twinkling Pixel Stars
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const tw = Math.sin(time * s.speed + s.phase);
+      if (tw < -0.55) continue;
+      ctx.fillStyle = s.gold ? PALETTE.starGold : tw > 0.35 ? PALETTE.starBright : PALETTE.starDim;
+      ctx.fillRect(s.x, s.y, 1, 1);
+      if (s.big && tw > 0.5) {
+        ctx.fillStyle = 'rgba(232, 248, 255, 0.6)';
+        ctx.fillRect(s.x - 1, s.y, 3, 1);
+        ctx.fillRect(s.x, s.y - 1, 1, 3);
+      }
+    }
+
+    // 2. Shimmering Aurora Borealis Ribbons
+    const boostAlpha = Math.min(0.45, auroraBoost * 0.35);
+    const ribbons = 2;
+    for (let r = 0; r < ribbons; r++) {
+      const cols = PALETTE.aurora[r];
+      const step = 3;
+      const baseTop = r === 0 ? Math.round(horizonY * 0.14) : Math.round(horizonY * 0.25);
+      for (let x = 0; x < vw; x += step) {
+        const wave =
+          Math.sin(x * 0.014 + time * (0.45 + r * 0.18) + r * 2.1) * 14 +
+          Math.sin(x * 0.031 - time * 0.32 + r) * 6;
+        const ribbonY = Math.round(baseTop + wave);
+        const h = Math.round(
+          (20 + auroraBoost * 16) +
+          Math.sin(x * 0.025 + time * 0.7 + r * 1.4) * 9
+        );
+        // Subtle pixel shimmer gap
+        const intensity = 0.32 + 0.28 * Math.sin(x * 0.045 - time * 0.9 + r * 2.5);
+        if (intensity < 0.14) continue;
+
+        ctx.globalAlpha = Math.min(0.82, intensity * (r === 0 ? 0.58 : 0.42) + boostAlpha);
+        ctx.fillStyle = cols[0];
+        ctx.fillRect(x, ribbonY + Math.round(h * 0.55), step, Math.round(h * 0.45));
+        ctx.fillStyle = cols[1];
+        ctx.fillRect(x, ribbonY + Math.round(h * 0.32), step, Math.round(h * 0.28));
+        ctx.fillStyle = cols[2];
+        ctx.fillRect(x, ribbonY + Math.round(h * 0.14), step, Math.round(h * 0.2));
+        ctx.fillStyle = cols[3];
+        ctx.fillRect(x, ribbonY, step, Math.round(h * 0.16));
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Re-draw Moon softly in front of upper aurora veil? Keep moon subtle glow ring
+    const { moonX, moonY } = sceneMetrics;
+    ctx.fillStyle = 'rgba(242, 251, 255, 0.12)';
+    ctx.fillRect(moonX - 2, moonY - 2, 4, 4);
+
+    // 4. Water Reflections (Moon shimmer + Aurora mirror + Cabin amber glow)
+    const maxRefY = Math.min(vh - 10, layout.abacus.y - 6);
+    for (let y = horizonY + 2; y < maxRefY; y += 2) {
+      const depth = (y - horizonY) / Math.max(1, maxRefY - horizonY);
+      const ripple = Math.round(Math.sin(time * 2.6 + y * 0.45) * (2 + depth * 3));
+
+      // Moon shimmer ribbon
+      const mw = Math.max(2, Math.round(14 - depth * 6 + Math.sin(time * 3 + y) * 2));
+      ctx.fillStyle = depth < 0.4 ? 'rgba(220, 246, 252, 0.38)' : 'rgba(180, 226, 240, 0.22)';
+      ctx.fillRect(moonX - Math.floor(mw / 2) + ripple, y, mw, 1);
+
+      // Aurora tinted water reflection streaks
+      if ((y & 3) === 0) {
+        const ax = Math.round(vw * 0.32 + Math.sin(time * 0.7 + y * 0.12) * 32);
+        const aw = 28 + Math.round(auroraBoost * 24);
+        ctx.fillStyle = `rgba(60, 232, 185, ${(0.12 + auroraBoost * 0.12).toFixed(2)})`;
+        ctx.fillRect(ax, y, aw, 1);
+      }
+
+      // Warm cabin lantern shimmer
+      const lanternX = sceneMetrics.cabinX - 8;
+      if (depth < 0.55) {
+        const lw = Math.max(2, Math.round(7 - depth * 6));
+        ctx.fillStyle = 'rgba(255, 200, 95, 0.35)';
+        ctx.fillRect(lanternX - Math.floor(lw / 2) + ripple, y, lw, 1);
+      }
+    }
+
+    // 5. Animated Waterfall Sparkles
+    const { waterfallX, waterfallTopY, waterfallBotY } = sceneMetrics;
+    for (let i = 0; i < waterfallDrops.length; i++) {
+      const d = waterfallDrops[i];
+      d.y += d.speed * dt;
+      if (d.y > waterfallBotY) {
+        d.y = waterfallTopY;
+      }
+      ctx.fillStyle = i % 2 === 0 ? PALETTE.waterfallFoam : PALETTE.waterfallLight;
+      ctx.fillRect(d.x, Math.round(d.y), 1, 3);
+    }
+
+    // 6. Cabin Flickering Windows, Jetty Lantern & Chimney Smoke
+    const cabX = sceneMetrics.cabinX;
+    const cabY = sceneMetrics.cabinY;
+    const flicker = 0.78 + Math.sin(time * 5.2) * 0.12 + Math.sin(time * 13.7) * 0.08 + auroraBoost * 0.25;
+    ctx.fillStyle = flicker > 0.88 ? PALETTE.windowHot : PALETTE.windowGlow;
+    ctx.fillRect(cabX + 3, cabY - 6, 3, 3);
+    ctx.fillRect(cabX + 9, cabY - 6, 3, 3);
+    // Warm glow pixels around windows
+    ctx.fillStyle = `rgba(255, 203, 99, ${Math.min(0.45, flicker * 0.3).toFixed(2)})`;
+    ctx.fillRect(cabX + 2, cabY - 7, 5, 5);
+    ctx.fillRect(cabX + 8, cabY - 7, 5, 5);
+    // Jetty hanging lantern
+    ctx.fillStyle = PALETTE.windowHot;
+    ctx.fillRect(cabX - 8, horizonY - 8, 2, 2);
+    ctx.fillStyle = 'rgba(255, 210, 110, 0.32)';
+    ctx.fillRect(cabX - 10, horizonY - 10, 6, 6);
+
+    // Drifting chimney smoke puffs
+    if (Math.random() < dt * 2.2) {
+      smokePuffs.push({
+        x: cabX + 15,
+        y: cabY - 20,
+        size: 2,
+        life: 0,
+        maxLife: 2.6 + Math.random() * 1.2
+      });
+    }
+    for (let i = smokePuffs.length - 1; i >= 0; i--) {
+      const sp = smokePuffs[i];
+      sp.life += dt;
+      if (sp.life >= sp.maxLife) {
+        smokePuffs.splice(i, 1);
+        continue;
+      }
+      sp.y -= dt * 7;
+      sp.x += dt * (4 + Math.sin(time + i) * 2);
+      const a = (1 - sp.life / sp.maxLife) * 0.42;
+      const sz = sp.size + Math.floor((sp.life / sp.maxLife) * 3);
+      ctx.fillStyle = `rgba(220, 238, 245, ${a.toFixed(2)})`;
+      ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sz, Math.max(2, sz - 1));
+    }
+
+    // 7. Drifting Ice Floes in the fjord channel
+    for (let i = 0; i < iceFloes.length; i++) {
+      const f = iceFloes[i];
+      f.x += f.speed * dt;
+      if (f.x > vw + 10) f.x = -f.w - 6;
+      if (f.x < -f.w - 10) f.x = vw + 6;
+      if (f.y < layout.abacus.y - 10) {
+        const fx = Math.round(f.x);
+        const fy = Math.round(f.y);
+        ctx.fillStyle = PALETTE.iceDark;
+        ctx.fillRect(fx, fy + f.h - 1, f.w, 2);
+        ctx.fillStyle = PALETTE.iceLight;
+        ctx.fillRect(fx + 1, fy, f.w - 2, f.h - 1);
+      }
+    }
+
+    // 8. Bobbing Moored Nordic Rowboat
+    const bx = sceneMetrics.boatX;
+    const by = sceneMetrics.boatY + Math.round(Math.sin(time * 2.1) * 1.1);
+    if (by < layout.abacus.y - 12) {
+      ctx.fillStyle = 'rgba(20, 46, 68, 0.5)';
+      ctx.fillRect(bx - 2, by + 4, 24, 2);
+      ctx.fillStyle = PALETTE.woodDark;
+      ctx.fillRect(bx, by + 1, 20, 3);
+      ctx.fillStyle = PALETTE.woodMid;
+      ctx.fillRect(bx + 1, by, 18, 2);
+      // Curved Viking prow & stern
+      ctx.fillRect(bx - 1, by - 2, 2, 3);
+      ctx.fillRect(bx + 19, by - 2, 2, 3);
+      ctx.fillStyle = PALETTE.woodLight;
+      ctx.fillRect(bx + 4, by - 1, 12, 1);
+    }
+  }
+
+  function renderSnow(time, dt) {
+    for (let i = 0; i < snowflakes.length; i++) {
+      const f = snowflakes[i];
+      f.y += f.speedY * dt;
+      f.x += (f.speedX + Math.sin(time * 1.1 + f.swayPhase) * f.swayAmp) * dt;
+      if (f.y > vh + 2) {
+        f.y = -2;
+        f.x = Math.random() * vw;
+      }
+      if (f.x < -3) f.x = vw + 2;
+      if (f.x > vw + 3) f.x = -2;
+
+      const fx = Math.round(f.x);
+      const fy = Math.round(f.y);
+      if (f.layer === 0) {
+        ctx.fillStyle = 'rgba(205, 232, 242, 0.45)';
+        ctx.fillRect(fx, fy, 1, 1);
+      } else if (f.layer === 1) {
+        ctx.fillStyle = 'rgba(232, 248, 255, 0.78)';
+        ctx.fillRect(fx, fy, 1, 1);
+      } else {
+        ctx.fillStyle = 'rgba(246, 253, 255, 0.92)';
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     7. PIXEL UI PANEL & BUTTON HELPERS
+     ------------------------------------------------------------------------ */
+  function drawPixelPanel(x, y, w, h, options = {}) {
+    const {
+      bg = PALETTE.panelBg,
+      border = PALETTE.brassMid,
+      borderHi = PALETTE.brassLight,
+      borderDark = PALETTE.brassDark,
+      shadow = true
+    } = options;
+
+    x = Math.round(x);
+    y = Math.round(y);
+    w = Math.round(w);
+    h = Math.round(h);
+
+    if (shadow) {
+      ctx.fillStyle = 'rgba(6, 12, 24, 0.55)';
+      ctx.fillRect(x + 2, y + 3, w, h);
+    }
+    ctx.fillStyle = borderDark;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = border;
+    ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = borderHi;
+    ctx.fillRect(x + 1, y + 1, w - 3, 1);
+    ctx.fillRect(x + 1, y + 1, 1, h - 3);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  }
+
+  function drawPixelButton(btn, isHovered) {
+    const { x, y, w, h, label, accent = 'brass', scale = 1, active = false } = btn;
+    const schemes = {
+      brass: {
+        bg: isHovered || active ? '#3c5368' : '#1b3149',
+        border: isHovered || active ? PALETTE.brassHi : PALETTE.brassMid,
+        hi: PALETTE.brassHi,
+        dark: PALETTE.brassDark,
+        text: isHovered || active ? PALETTE.textGold : PALETTE.textMain
+      },
+      emerald: {
+        bg: isHovered || active ? '#1e6e67' : '#154d4f',
+        border: isHovered || active ? '#9efce7' : '#43d6b8',
+        hi: '#bafff0',
+        dark: '#0f3338',
+        text: '#ebfffb'
+      },
+      coral: {
+        bg: isHovered ? '#7a3335' : '#4f2228',
+        border: isHovered ? '#ffbfb2' : '#cf6158',
+        hi: '#ffd5cc',
+        dark: '#311419',
+        text: '#ffe8e3'
+      },
+      slate: {
+        bg: isHovered || active ? '#284a69' : '#162c44',
+        border: isHovered || active ? '#9fe2f2' : '#4a7a96',
+        hi: '#c4f0fa',
+        dark: '#0c1b2c',
+        text: isHovered || active ? '#ffffff' : PALETTE.textMuted
+      }
+    };
+    const sc = schemes[accent] || schemes.brass;
+    const pressY = isHovered ? 0 : 1;
+
+    ctx.fillStyle = 'rgba(4, 10, 20, 0.5)';
+    ctx.fillRect(x + 1, y + 2, w, h);
+    ctx.fillStyle = sc.dark;
+    ctx.fillRect(x, y + pressY, w, h);
+    ctx.fillStyle = sc.border;
+    ctx.fillRect(x + 1, y + pressY, w - 2, h - 1);
+    ctx.fillStyle = sc.hi;
+    ctx.fillRect(x + 1, y + pressY, w - 2, 1);
+    ctx.fillStyle = sc.bg;
+    ctx.fillRect(x + 2, y + pressY + 1, w - 4, h - 3);
+
+    const textY = y + pressY + Math.floor((h - 7 * scale) / 2);
+    drawPixelText(ctx, label, x + w / 2, textY, sc.text, scale, 'center', 'rgba(0,0,0,0.5)');
+  }
+
+  function registerButton(id, x, y, w, h, label, onClick, opts = {}) {
+    buttons.push({
+      id,
+      x: Math.round(x),
+      y: Math.round(y),
+      w: Math.round(w),
+      h: Math.round(h),
+      label,
+      onClick,
+      ...opts
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     8. GAME STATE, ABACUS MODEL & PHYSICS
+     ------------------------------------------------------------------------ */
+  const state = {
+    screen: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
+    mode: save.mode || 'voyage',
+    rods: [0, 0, 0], // Active counts (0..9) pushed to the RIGHT on each rod [100s, 10s, 1s]
+    selectedRod: 2,
+    beadPos: [
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD)
+    ],
+    beadVel: [
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD)
+    ],
+    score: 0,
+    solved: 0,
+    streak: 0,
+    maxStreak: 0,
+    lives: 3,
+    wave: 1,
+    target: null, // { expr, value, progress, speed, matchTimer, hintText, hintTimer }
+    particles: [],
+    popups: [],
+    shakeTime: 0,
+    shakeMag: 0,
+    auroraBoost: 0,
+    titleDemoTimer: 0,
+    lastFeedback: '',
+    feedbackTimer: 0,
+    pointer: { x: 0, y: 0, down: false },
+    drag: null // { rod, beadIndex, startX, currentOffset, moved }
+  };
+
+  function getAbacusValue() {
+    return state.rods[0] * 100 + state.rods[1] * 10 + state.rods[2];
+  }
+
+  function beadTargetX(rodIdx, beadIdx, count = state.rods[rodIdx]) {
+    const ab = layout.abacus;
+    const isActive = beadIdx >= BEADS_PER_ROD - count;
+    if (!isActive) {
+      // Resting cleanly on the LEFT rail
+      return ab.trackX + beadIdx * ab.beadStride;
+    }
+    // Active beads packed snugly against the RIGHT tally rail
+    const slotFromRight = BEADS_PER_ROD - 1 - beadIdx;
+    return ab.trackRight - ab.beadW - slotFromRight * ab.beadStride;
+  }
+
+  function snapBeadsImmediate() {
+    for (let r = 0; r < 3; r++) {
+      for (let b = 0; b < BEADS_PER_ROD; b++) {
+        state.beadPos[r][b] = beadTargetX(r, b);
+        state.beadVel[r][b] = 0;
+      }
+    }
+  }
+
+  function setRodCount(rodIdx, newCount, playAudio = true) {
+    const clamped = Math.max(0, Math.min(BEADS_PER_ROD, newCount));
+    const prev = state.rods[rodIdx];
+    if (clamped === prev) return;
+    state.rods[rodIdx] = clamped;
+    state.selectedRod = rodIdx;
+
+    // Emit crisp wooden/frost puffs at the boundary bead
+    const delta = Math.abs(clamped - prev);
+    const ab = layout.abacus;
+    const moveBead = clamped > prev
+      ? BEADS_PER_ROD - clamped
+      : BEADS_PER_ROD - prev;
+    const bx = Math.round(beadTargetX(rodIdx, Math.max(0, Math.min(BEADS_PER_ROD - 1, moveBead))) + ab.beadW / 2);
+    const by = ab.rodY[rodIdx];
+    for (let i = 0; i < 4; i++) {
+      state.particles.push({
+        x: bx + (Math.random() * 6 - 3),
+        y: by + (Math.random() * 6 - 3),
+        vx: (clamped > prev ? 1 : -1) * (16 + Math.random() * 24),
+        vy: -14 - Math.random() * 18,
+        life: 0,
+        maxLife: 0.25 + Math.random() * 0.16,
+        color: i === 0 ? ROD_META[rodIdx].light : PALETTE.iceLight,
+        size: 1
+      });
+    }
+
+    if (playAudio) Sound.playClack(rodIdx, delta);
+  }
+
+  function resetAbacus(playAudio = true) {
+    const hadAny = state.rods[0] || state.rods[1] || state.rods[2];
+    state.rods = [0, 0, 0];
+    if (playAudio && hadAny) {
+      Sound.playReset();
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     9. TARGET GENERATOR & SCORING
+     ------------------------------------------------------------------------ */
+  function generateTarget() {
+    const solved = state.solved;
+    const wave = 1 + Math.floor(solved / 4);
+    state.wave = wave;
+
+    let value = 1;
+    let expr = '1';
+    const roll = Math.random();
+
+    if (wave === 1) {
+      // Gentle start: 1–19 teaches 1s and 10s naturally
+      value = solved === 0 ? randInt(3, 9) : randInt(4, 19);
+      expr = String(value);
+    } else if (wave === 2) {
+      // Full two-digit mastery (or simple add)
+      if (roll < 0.72) {
+        value = randInt(12, 95);
+        expr = String(value);
+      } else {
+        const a = randInt(5, 29);
+        const b = randInt(3, 19);
+        value = a + b;
+        expr = `${a} + ${b}`;
+      }
+    } else if (wave === 3) {
+      // Introduce the golden 100s rod!
+      if (roll < 0.65) {
+        value = randInt(101, 399);
+        expr = String(value);
+      } else {
+        const a = randInt(18, 65);
+        const b = randInt(12, 34);
+        value = a + b;
+        expr = `${a} + ${b}`;
+      }
+    } else if (wave === 4) {
+      if (roll < 0.4) {
+        value = randInt(120, 680);
+        expr = String(value);
+      } else if (roll < 0.72) {
+        const a = randInt(40, 180);
+        const b = randInt(15, 75);
+        value = a + b;
+        expr = `${a} + ${b}`;
+      } else {
+        const a = randInt(35, 99);
+        const b = randInt(11, a - 5);
+        value = a - b;
+        expr = `${a} - ${b}`;
+      }
+    } else {
+      // Full fjord mastery (1..999 with mental arithmetic)
+      if (roll < 0.34) {
+        value = randInt(110, 999);
+        expr = String(value);
+      } else if (roll < 0.66) {
+        const a = randInt(50, 420);
+        const b = randInt(25, 260);
+        value = a + b;
+        expr = `${a} + ${b}`;
+      } else if (roll < 0.9) {
+        const a = randInt(90, 520);
+        const b = randInt(18, Math.min(220, a - 12));
+        value = a - b;
+        expr = `${a} - ${b}`;
+      } else {
+        const a = randInt(3, 12);
+        const b = randInt(4, 12);
+        value = a * b;
+        expr = `${a} × ${b}`;
+      }
+    }
+
+    // Drift duration scales kindly with wave & expression complexity
+    const baseTime = expr.includes('+') || expr.includes('-') || expr.includes('×') ? 26 : 22;
+    const speedFactor = Math.min(0.45, (wave - 1) * 0.05);
+    const duration = Math.max(12, baseTime * (1 - speedFactor));
+
+    state.target = {
+      expr,
+      value,
+      progress: 0, // 0 = spawned right, 1 = reached cliff pier left
+      duration,
+      matchTimer: 0,
+      spawnPop: 1,
+      shake: 0
+    };
+  }
+
+  function randInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  function startGame(mode = state.mode) {
+    Sound.ensure();
+    Sound.playButton();
+    state.mode = mode;
+    save.mode = mode;
+    persistSave();
+
+    state.screen = 'playing';
+    state.score = 0;
+    state.solved = 0;
+    state.streak = 0;
+    state.maxStreak = 0;
+    state.lives = 3;
+    state.wave = 1;
+    state.rods = [0, 0, 0];
+    state.selectedRod = 2;
+    state.particles = [];
+    state.popups = [];
+    state.auroraBoost = 0.25;
+    state.lastFeedback = '';
+    state.feedbackTimer = 0;
+    snapBeadsImmediate();
+    generateTarget();
+  }
+
+  function getLanternPosition() {
+    const t = state.target;
+    const margin = isPortrait ? 52 : 90;
+    const startX = vw - margin;
+    const endX = margin;
+    if (state.mode === 'zen' || !t) {
+      return { x: vw / 2, y: layout.lanternY };
+    }
+    return {
+      x: startX + (endX - startX) * t.progress,
+      y: layout.lanternY
+    };
+  }
+
+  function spawnSolveBurst(x, y, count = 26) {
+    const colors = [PALETTE.textGold, PALETTE.textMint, PALETTE.iceLight, '#ffffff', '#ff9684'];
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const spd = 28 + Math.random() * 68;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 14,
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.45,
+        color: colors[i % colors.length],
+        size: Math.random() > 0.5 ? 2 : 1
+      });
+    }
+  }
+
+  function confirmSolve(isManual = false) {
+    if (state.screen !== 'playing' || !state.target) return;
+    const val = getAbacusValue();
+    const pos = getLanternPosition();
+
+    if (val === state.target.value) {
+      state.solved += 1;
+      state.streak += 1;
+      if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+
+      const timeBonus = state.mode === 'voyage' ? Math.round((1 - state.target.progress) * 60) : 25;
+      const mult = Math.min(5, 1 + Math.floor((state.streak - 1) / 2));
+      const noHintBonus = save.showSum ? 1 : 1.5;
+      const manualBonus = isManual ? 15 : 0;
+      const gained = Math.round((100 + timeBonus + manualBonus) * mult * noHintBonus);
+      state.score += gained;
+
+      if (state.score > save.bestScore) {
+        save.bestScore = state.score;
+        persistSave();
+      }
+      if (state.streak > save.bestStreak) {
+        save.bestStreak = state.streak;
+        persistSave();
+      }
+
+      Sound.playSolve(state.streak);
+      spawnSolveBurst(pos.x, pos.y, 28);
+      state.shakeTime = 0.16;
+      state.shakeMag = 2;
+      state.auroraBoost = Math.min(1, state.auroraBoost + 0.42);
+
+      state.popups.push({
+        x: pos.x,
+        y: pos.y - 10,
+        text: `+${gained}`,
+        color: PALETTE.textGold,
+        life: 0,
+        maxLife: 1.05
+      });
+      if (state.streak >= 2) {
+        state.popups.push({
+          x: pos.x,
+          y: pos.y - 22,
+          text: `${state.streak}X STREAK`,
+          color: PALETTE.textMint,
+          life: 0,
+          maxLife: 1.05
+        });
+      }
+
+      generateTarget();
+      // Gently keep the abacus ready for smooth continuous arithmetic (or reset? Keeping beads makes chaining numbers feel awesome!)
+    } else if (isManual) {
+      Sound.playError();
+      state.target.shake = 0.25;
+      state.lastFeedback = val < state.target.value ? 'TOO LOW' : 'TOO HIGH';
+      state.feedbackTimer = 1.1;
+      state.popups.push({
+        x: pos.x,
+        y: pos.y - 14,
+        text: state.lastFeedback,
+        color: PALETTE.textCoral,
+        life: 0,
+        maxLife: 0.9
+      });
+    }
+  }
+
+  function handleMiss() {
+    const pos = getLanternPosition();
+    Sound.playMiss();
+    spawnSolveBurst(pos.x, pos.y, 18);
+    state.lives -= 1;
+    state.streak = 0;
+    state.shakeTime = 0.28;
+    state.shakeMag = 3;
+    state.popups.push({
+      x: pos.x,
+      y: pos.y - 10,
+      text: `WAS ${state.target.value}`,
+      color: PALETTE.textCoral,
+      life: 0,
+      maxLife: 1.25
+    });
+
+    if (state.lives <= 0) {
+      state.screen = 'gameover';
+      state.target = null;
+    } else {
+      generateTarget();
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     10. ABACUS & TARGET RENDERING
+     ------------------------------------------------------------------------ */
+  function renderAbacus(time) {
+    const ab = layout.abacus;
+    const fx = ab.x;
+    const fy = ab.y;
+    const fw = ab.w;
+    const fh = ab.h;
+
+    // Ground contact shadow on the frozen fjord ice
+    ctx.fillStyle = 'rgba(18, 44, 66, 0.45)';
+    ctx.fillRect(fx + 5, fy + fh + 2, fw - 2, 5);
+
+    // Outer carved Nordic oak wooden frame
+    ctx.fillStyle = PALETTE.woodDark;
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.fillStyle = PALETTE.woodMid;
+    ctx.fillRect(fx + 2, fy + 2, fw - 4, fh - 4);
+    ctx.fillStyle = PALETTE.woodLight;
+    ctx.fillRect(fx + 2, fy + 2, fw - 4, 2);
+    ctx.fillRect(fx + 2, fy + 2, 2, fh - 4);
+
+    // Inner recessed slate-ice backing panel so colored beads pop gorgeously!
+    const inX = fx + 6;
+    const inY = fy + 6;
+    const inW = fw - 12;
+    const inH = fh - 12;
+    ctx.fillStyle = '#0c1a2e';
+    ctx.fillRect(inX, inY, inW, inH);
+    ctx.fillStyle = '#132842';
+    ctx.fillRect(inX + 1, inY + 1, inW - 2, inH - 2);
+    // Subtle vertical frost divider lines
+    ctx.fillStyle = '#1e3c5c';
+    ctx.fillRect(ab.badgeX + ab.badgeW + 2, inY + 2, 1, inH - 4);
+    ctx.fillRect(ab.tallyX - 3, inY + 2, 1, inH - 4);
+
+    // Snowdrifts perched softly on top of the abacus frame
+    ctx.fillStyle = '#eaf7fb';
+    ctx.fillRect(fx + 10, fy - 2, 26, 3);
+    ctx.fillRect(fx + 14, fy - 3, 16, 1);
+    ctx.fillRect(fx + fw - 42, fy - 2, 28, 3);
+    ctx.fillRect(fx + fw - 36, fy - 3, 14, 1);
+    ctx.fillStyle = '#b9dde8';
+    ctx.fillRect(fx + 10, fy, 26, 1);
+    ctx.fillRect(fx + fw - 42, fy, 28, 1);
+
+    // Brass frost-rimmed corner brackets & rivets
+    const corners = [
+      [fx, fy],
+      [fx + fw - 8, fy],
+      [fx, fy + fh - 8],
+      [fx + fw - 8, fy + fh - 8]
+    ];
+    corners.forEach(([cx, cy]) => {
+      ctx.fillStyle = PALETTE.brassDark;
+      ctx.fillRect(cx, cy, 8, 8);
+      ctx.fillStyle = PALETTE.brassMid;
+      ctx.fillRect(cx + 1, cy + 1, 6, 6);
+      ctx.fillStyle = PALETTE.brassHi;
+      ctx.fillRect(cx + 2, cy + 2, 2, 2);
+    });
+
+    // Draw the 3 Horizontal Rods (100s, 10s, 1s)
+    const isPlaying = state.screen === 'playing';
+    const isMatching = isPlaying && state.target && getAbacusValue() === state.target.value;
+
+    for (let r = 0; r < 3; r++) {
+      const meta = ROD_META[r];
+      const ry = ab.rodY[r];
+      const isSelected = isPlaying && state.selectedRod === r;
+
+      // Subtle active zone tint on the right side of each rod
+      if (state.rods[r] > 0) {
+        const rightMostLeft = beadTargetX(r, BEADS_PER_ROD - state.rods[r]);
+        ctx.fillStyle = isMatching ? 'rgba(110, 245, 200, 0.12)' : 'rgba(255, 232, 160, 0.05)';
+        ctx.fillRect(rightMostLeft - 2, ry - Math.round(ab.beadH / 2) - 2, ab.trackRight - rightMostLeft + 3, ab.beadH + 4);
+      }
+
+      // Keyboard / selection indicator diamond on left badge
+      if (isSelected) {
+        ctx.fillStyle = 'rgba(143, 224, 240, 0.14)';
+        ctx.fillRect(ab.badgeX - 1, ry - Math.round(ab.beadH / 2) - 2, ab.badgeW + 2, ab.beadH + 4);
+        ctx.fillStyle = meta.glow;
+        ctx.fillRect(fx + 2, ry - 2, 3, 4);
+      }
+
+      // Left place-value rune badge (100 / 10 / 1)
+      drawPixelPanel(ab.badgeX, ry - 8, ab.badgeW, 16, {
+        bg: isSelected ? '#1d3a59' : '#102238',
+        border: isSelected ? meta.glow : meta.base,
+        borderHi: meta.light,
+        borderDark: meta.dark,
+        shadow: false
+      });
+      drawPixelText(ctx, meta.label, ab.badgeX + ab.badgeW / 2, ry - 3, meta.text, 1, 'center', '#081220');
+
+      // Gleaming iron/brass horizontal rod
+      ctx.fillStyle = PALETTE.ironDark;
+      ctx.fillRect(ab.trackX - 3, ry - 2, ab.trackW + 6, 5);
+      ctx.fillStyle = PALETTE.ironMid;
+      ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 3);
+      ctx.fillStyle = PALETTE.ironLight;
+      ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 1);
+
+      // Draw all 9 carved beads on this rod
+      for (let b = 0; b < BEADS_PER_ROD; b++) {
+        const active = b >= BEADS_PER_ROD - state.rods[r];
+        const bx = Math.round(state.beadPos[r][b]);
+        const by = ry - Math.round(ab.beadH / 2);
+        const bw = ab.beadW;
+        const bh = ab.beadH;
+
+        // Soft drop shadow on backing panel
+        ctx.fillStyle = 'rgba(4, 10, 20, 0.45)';
+        ctx.fillRect(bx + 1, by + 2, bw, bh);
+
+        // Glow rim when active or matching target
+        if (active && isMatching) {
+          ctx.fillStyle = 'rgba(130, 255, 215, 0.45)';
+          ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        }
+
+        // Rounded pixel-art bead silhouette (cut corners)
+        ctx.fillStyle = meta.dark;
+        ctx.fillRect(bx + 1, by, bw - 2, bh);
+        ctx.fillRect(bx, by + 1, bw, bh - 2);
+
+        // Bead mid body
+        ctx.fillStyle = active ? meta.mid : meta.base;
+        ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+
+        // Darkened rest shading so active vs resting reads at a glance!
+        if (!active) {
+          ctx.fillStyle = 'rgba(10, 20, 38, 0.34)';
+          ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+        }
+
+        // Top glossy highlight band
+        ctx.fillStyle = active ? meta.light : meta.mid;
+        ctx.fillRect(bx + 2, by + 2, Math.max(2, bw - 4), 2);
+        // Tiny specular glint pixel
+        if (active) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx + 2, by + 2, 2, 1);
+        }
+
+        // Bottom carved shadow band
+        ctx.fillStyle = meta.dark;
+        ctx.fillRect(bx + 2, by + bh - 3, Math.max(2, bw - 4), 2);
+
+        // Decorative Nordic carved center groove on bead
+        const midX = bx + Math.floor(bw / 2);
+        const midY = by + Math.floor(bh / 2);
+        ctx.fillStyle = active ? '#fff6d6' : 'rgba(20, 30, 48, 0.45)';
+        ctx.fillRect(midX - 1, midY - 1, 2, 2);
+      }
+
+      // Right digit tally plaque (0..9)
+      const digit = state.rods[r];
+      drawPixelPanel(ab.tallyX, ry - 9, ab.tallyW, 18, {
+        bg: digit > 0 ? '#18344f' : '#0d1d30',
+        border: isMatching ? '#6ef7d4' : digit > 0 ? meta.mid : '#2c4863',
+        borderHi: isMatching ? '#d2fff3' : digit > 0 ? meta.light : '#43698c',
+        borderDark: '#0b1826',
+        shadow: false
+      });
+      drawPixelText(
+        ctx,
+        String(digit),
+        ab.tallyX + ab.tallyW / 2,
+        ry - 3,
+        digit > 0 ? (isMatching ? '#c9fff1' : meta.text) : '#51738f',
+        1,
+        'center',
+        '#06101c'
+      );
+    }
+
+    // Bottom Action Pedestal Bar (Reset | Current Total | Seal/Cast)
+    if (state.screen === 'playing' || state.screen === 'paused') {
+      const barY = ab.footerY;
+      const barH = ab.footerH;
+      const btnW = isPortrait ? Math.floor((fw - 10) * 0.30) : 78;
+
+      registerButton('reset', fx, barY, btnW, barH, 'RESET', () => {
+        resetAbacus(true);
+      }, { accent: 'coral', scale: 1 });
+
+      const sealW = btnW;
+      registerButton('seal', fx + fw - sealW, barY, sealW, barH, isMatching ? 'SEAL!' : 'SEAL', () => {
+        confirmSolve(true);
+      }, { accent: isMatching ? 'emerald' : 'brass', active: isMatching, scale: 1 });
+
+      // Central total readout plaque (clickable to toggle hint visibility!)
+      const sumX = fx + btnW + 6;
+      const sumW = fw - btnW - sealW - 12;
+      const sumText = save.showSum ? `SUM ${getAbacusValue()}` : 'SUM ???';
+      registerButton('toggle-sum', sumX, barY, sumW, barH, sumText, () => {
+        save.showSum = !save.showSum;
+        persistSave();
+        Sound.playButton();
+      }, { accent: save.showSum ? (isMatching ? 'emerald' : 'slate') : 'brass', scale: isPortrait ? 1 : 1 });
+
+      // Subtle pulse glow around seal button when exact match
+      if (isMatching) {
+        const pulse = 0.25 + 0.2 * Math.sin(time * 12);
+        ctx.fillStyle = `rgba(110, 247, 212, ${pulse.toFixed(2)})`;
+        ctx.fillRect(fx + fw - sealW - 2, barY - 2, sealW + 4, barH + 4);
+      }
+    }
+  }
+
+  function renderTargetLantern(time) {
+    const t = state.target;
+    if (!t) return;
+    const pos = getLanternPosition();
+    const lx = Math.round(pos.x + (t.shake > 0 ? Math.sin(time * 65) * 3 : 0));
+    const ly = Math.round(pos.y + Math.sin(time * 3.1) * 2.2);
+    const val = getAbacusValue();
+    const isMatch = val === t.value;
+
+    const exprScale = isPortrait ? 2 : 2;
+    const textW = measurePixelText(t.expr, exprScale);
+    const cardW = Math.max(isPortrait ? 86 : 104, textW + 26);
+    const cardH = isPortrait ? 34 : 32;
+    const cardX = Math.round(lx - cardW / 2);
+    const cardY = Math.round(ly - cardH / 2);
+
+    // Floating wooden ice-barge underneath lantern
+    ctx.fillStyle = PALETTE.iceLight;
+    ctx.fillRect(cardX + 6, cardY + cardH, cardW - 12, 3);
+    ctx.fillStyle = PALETTE.iceDark;
+    ctx.fillRect(cardX + 10, cardY + cardH + 3, cardW - 20, 2);
+
+    // Glowing rune halo behind plaque
+    const haloColor = isMatch ? 'rgba(105, 250, 215, 0.36)' : 'rgba(120, 200, 230, 0.16)';
+    ctx.fillStyle = haloColor;
+    ctx.fillRect(cardX - 3, cardY - 3, cardW + 6, cardH + 6);
+
+    // Main carved runestone plaque
+    drawPixelPanel(cardX, cardY, cardW, cardH, {
+      bg: isMatch ? '#124a48' : '#10243d',
+      border: isMatch ? '#7cf7da' : PALETTE.brassLight,
+      borderHi: isMatch ? '#d9fff6' : PALETTE.brassHi,
+      borderDark: isMatch ? '#0b2b2c' : PALETTE.brassDark,
+      shadow: true
+    });
+
+    // Hanging corner lantern gems
+    const gemCol = isMatch ? '#91ffe4' : '#ffcf6e';
+    ctx.fillStyle = gemCol;
+    ctx.fillRect(cardX + 3, cardY + 3, 2, 2);
+    ctx.fillRect(cardX + cardW - 5, cardY + 3, 2, 2);
+
+    // Target expression / number
+    drawPixelText(
+      ctx,
+      t.expr,
+      lx,
+      cardY + Math.round((cardH - 7 * exprScale) / 2) - 1,
+      isMatch ? '#e6fff9' : '#fff5d1',
+      exprScale,
+      'center',
+      'rgba(4, 12, 24, 0.7)'
+    );
+
+    // Progress / match charge bar along bottom edge of runestone
+    if (isMatch) {
+      const pct = Math.min(1, t.matchTimer / 0.28);
+      ctx.fillStyle = '#0c292b';
+      ctx.fillRect(cardX + 5, cardY + cardH - 6, cardW - 10, 3);
+      ctx.fillStyle = '#8efce3';
+      ctx.fillRect(cardX + 5, cardY + cardH - 6, Math.round((cardW - 10) * pct), 3);
+    } else if (state.mode === 'voyage') {
+      const rem = Math.max(0, 1 - t.progress);
+      ctx.fillStyle = '#091524';
+      ctx.fillRect(cardX + 5, cardY + cardH - 6, cardW - 10, 3);
+      ctx.fillStyle = rem < 0.25 ? PALETTE.heartFull : rem < 0.5 ? '#f5b84b' : '#58d4e8';
+      ctx.fillRect(cardX + 5, cardY + cardH - 6, Math.round((cardW - 10) * rem), 3);
+    }
+
+    // Little "NEXT" arrow / wave badge above plaque
+    drawPixelText(ctx, `WAVE ${state.wave}`, lx, cardY - 9, PALETTE.textMuted, 1, 'center', '#081220');
+  }
+
+  function renderHUD() {
+    const pad = isPortrait ? 6 : 10;
+    const h = 20;
+
+    // Score pill (left)
+    const scoreStr = `SCORE ${state.score}`;
+    const scoreW = Math.max(66, measurePixelText(scoreStr, 1) + 12);
+    drawPixelPanel(pad, pad, scoreW, h, {
+      bg: 'rgba(12, 25, 44, 0.88)',
+      border: PALETTE.brassMid,
+      borderHi: PALETTE.brassLight,
+      borderDark: PALETTE.brassDark,
+      shadow: true
+    });
+    drawPixelText(ctx, scoreStr, pad + 6, pad + 6, PALETTE.textGold, 1, 'left', '#050c16');
+
+    // Streak badge next to score
+    if (state.streak >= 2) {
+      const stStr = `${state.streak}X`;
+      const stW = measurePixelText(stStr, 1) + 10;
+      drawPixelPanel(pad + scoreW + 4, pad, stW, h, {
+        bg: 'rgba(16, 62, 62, 0.9)',
+        border: '#4de3c0',
+        borderHi: '#b8ffef',
+        borderDark: '#0f3636',
+        shadow: false
+      });
+      drawPixelText(ctx, stStr, pad + scoreW + 9, pad + 6, PALETTE.textMint, 1, 'left', '#051414');
+    }
+
+    // Right side buttons: Mute & Pause
+    const iconBtnW = 24;
+    const pauseX = vw - pad - iconBtnW;
+    const muteX = pauseX - iconBtnW - 4;
+    registerButton('pause', pauseX, pad, iconBtnW, h, 'II', () => {
+      state.screen = state.screen === 'paused' ? 'playing' : 'paused';
+      Sound.playButton();
+    }, { accent: 'slate', scale: 1 });
+
+    registerButton('mute', muteX, pad, iconBtnW, h, save.muted ? 'X' : '♪', () => {
+      save.muted = !save.muted;
+      persistSave();
+      if (!save.muted) Sound.playButton();
+    }, { accent: save.muted ? 'coral' : 'slate', scale: 1 });
+
+    // Custom drawn speaker glyph on mute button because font uses crisp icons
+    // Hearts (Voyage mode) or ZEN badge
+    const heartsRight = muteX - 8;
+    if (state.mode === 'voyage') {
+      for (let i = 0; i < 3; i++) {
+        const hx = heartsRight - (2 - i) * 12 - 9;
+        const hy = pad + 6;
+        drawPixelHeart(hx, hy, i < state.lives);
+      }
+    } else {
+      drawPixelText(ctx, 'ZEN', heartsRight, pad + 6, PALETTE.textMint, 1, 'right', '#05101c');
+    }
+
+    // Subtle keycap hint line on desktop
+    if (!isPortrait && state.screen === 'playing') {
+      drawPixelText(
+        ctx,
+        'CLICK OR DRAG BEADS · ARROWS · SPACE SEAL · R RESET',
+        vw / 2,
+        vh - 10,
+        'rgba(18, 42, 66, 0.82)',
+        1,
+        'center'
+      );
+    }
+  }
+
+  function drawPixelHeart(x, y, full) {
+    const pattern = [
+      '01010',
+      '11111',
+      '11111',
+      '01110',
+      '00100'
+    ];
+    ctx.fillStyle = '#091422';
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (pattern[r][c] === '1') ctx.fillRect(x + c * 2, y + r * 2 + 1, 2, 2);
+      }
+    }
+    ctx.fillStyle = full ? PALETTE.heartFull : PALETTE.heartEmpty;
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (pattern[r][c] === '1') ctx.fillRect(x + c * 2, y + r * 2, 2, 2);
+      }
+    }
+    if (full) {
+      ctx.fillStyle = PALETTE.heartHi;
+      ctx.fillRect(x + 2, y + 2, 2, 2);
+    }
+  }
+
+  function renderTitleOverlay(time) {
+    // Upper sky title lockup so the live fjord, aurora, cabin & abacus shine below!
+    const titleY = Math.round(vh * (isPortrait ? 0.14 : 0.12));
+    const titleScale = isPortrait ? 3 : 4;
+    const bob = Math.round(Math.sin(time * 2.2) * 1.5);
+
+    // Subtle dark pixel glow behind title for crystal legibility against aurora
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + bob + 2, 'rgba(6, 14, 28, 0.65)', titleScale, 'center');
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + bob, '#eefcff', titleScale, 'center', '#133252');
+
+    drawPixelText(
+      ctx,
+      'SLIDE RUNESTONES · MASTER THE NORDIC COUNT',
+      vw / 2,
+      titleY + titleScale * 7 + 8,
+      PALETTE.textGold,
+      1,
+      'center',
+      '#091628'
+    );
+
+    // Action buttons floating cleanly in the fjord channel above the abacus
+    const channelTop = layout.horizonY;
+    const channelH = layout.abacus.y - channelTop;
+    const btnY = Math.round(channelTop + Math.max(6, (channelH - 54) * 0.45));
+    const playW = isPortrait ? 116 : 112;
+    const playH = 26;
+    registerButton('play', vw / 2 - playW / 2, btnY, playW, playH, 'PLAY', () => {
+      startGame(state.mode);
+    }, { accent: 'emerald', scale: 2 });
+
+    // Mode toggle pills directly beneath PLAY
+    const modeY = btnY + playH + 6;
+    const modeW = 74;
+    const modeH = 18;
+    registerButton('mode-voyage', vw / 2 - modeW - 3, modeY, modeW, modeH, 'VOYAGE', () => {
+      state.mode = 'voyage';
+      save.mode = 'voyage';
+      persistSave();
+      Sound.playButton();
+    }, { accent: state.mode === 'voyage' ? 'brass' : 'slate', active: state.mode === 'voyage', scale: 1 });
+
+    registerButton('mode-zen', vw / 2 + 3, modeY, modeW, modeH, 'ZEN', () => {
+      state.mode = 'zen';
+      save.mode = 'zen';
+      persistSave();
+      Sound.playButton();
+    }, { accent: state.mode === 'zen' ? 'brass' : 'slate', active: state.mode === 'zen', scale: 1 });
+
+    // Best score badge in top-left corner if present
+    if (save.bestScore > 0) {
+      const bestStr = `BEST ${save.bestScore}`;
+      const bw = measurePixelText(bestStr, 1) + 12;
+      drawPixelPanel(10, 10, bw, 18, {
+        bg: 'rgba(12, 25, 44, 0.85)',
+        border: PALETTE.brassMid,
+        borderHi: PALETTE.brassLight,
+        borderDark: PALETTE.brassDark,
+        shadow: false
+      });
+      drawPixelText(ctx, bestStr, 16, 15, PALETTE.textGold, 1, 'left', '#050c16');
+    }
+
+    // Mute toggle top-right
+    registerButton('mute', vw - 34, 10, 24, 18, save.muted ? 'X' : 'S', () => {
+      save.muted = !save.muted;
+      persistSave();
+      if (!save.muted) Sound.playButton();
+    }, { accent: save.muted ? 'coral' : 'slate', scale: 1 });
+  }
+
+  function renderModal(title, stats, primaryBtn, secondaryBtn) {
+    ctx.fillStyle = 'rgba(6, 14, 28, 0.62)';
+    ctx.fillRect(0, 0, vw, vh);
+
+    const cardW = Math.min(vw - 24, 224);
+    const cardH = 128;
+    const cx = Math.round((vw - cardW) / 2);
+    const cy = Math.round((vh - cardH) / 2);
+
+    drawPixelPanel(cx, cy, cardW, cardH, {
+      bg: '#102238',
+      border: PALETTE.brassLight,
+      borderHi: PALETTE.brassHi,
+      borderDark: PALETTE.brassDark,
+      shadow: true
+    });
+
+    drawPixelText(ctx, title, vw / 2, cy + 12, PALETTE.textGold, 2, 'center', '#06101c');
+
+    stats.forEach(([label, val], idx) => {
+      const ry = cy + 38 + idx * 14;
+      drawPixelText(ctx, label, cx + 18, ry, PALETTE.textMuted, 1, 'left');
+      drawPixelText(ctx, val, cx + cardW - 18, ry, PALETTE.textMain, 1, 'right');
+    });
+
+    const btnY = cy + cardH - 30;
+    const bw = Math.floor((cardW - 34) / 2);
+    registerButton(primaryBtn.id, cx + 14, btnY, bw, 20, primaryBtn.label, primaryBtn.onClick, {
+      accent: 'emerald',
+      scale: 1
+    });
+    registerButton(secondaryBtn.id, cx + 20 + bw, btnY, bw, 20, secondaryBtn.label, secondaryBtn.onClick, {
+      accent: 'slate',
+      scale: 1
+    });
+  }
+
+  function renderMuteGlyph(btn) {
+    // Draw a crisp tiny pixel speaker icon inside the mute button
+    const cx = Math.round(btn.x + btn.w / 2);
+    const cy = Math.round(btn.y + btn.h / 2);
+    ctx.fillStyle = '#eaf7fb';
+    ctx.fillRect(cx - 5, cy - 2, 2, 4);
+    ctx.fillRect(cx - 3, cy - 3, 2, 6);
+    ctx.fillRect(cx - 1, cy - 4, 1, 8);
+    if (save.muted) {
+      ctx.fillStyle = '#ff9684';
+      ctx.fillRect(cx + 2, cy - 2, 1, 1);
+      ctx.fillRect(cx + 3, cy - 1, 1, 2);
+      ctx.fillRect(cx + 4, cy - 2, 1, 1);
+      ctx.fillRect(cx + 2, cy + 1, 1, 1);
+      ctx.fillRect(cx + 4, cy + 1, 1, 1);
+    } else {
+      ctx.fillStyle = '#7cf5d8';
+      ctx.fillRect(cx + 2, cy - 2, 1, 4);
+      ctx.fillRect(cx + 4, cy - 3, 1, 6);
+    }
+  }
+
+  function renderParticlesAndPopups(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.vy += 90 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.life += dt;
+      if (pop.life >= pop.maxLife) {
+        state.popups.splice(i, 1);
+        continue;
+      }
+      pop.y -= 18 * dt;
+      ctx.globalAlpha = Math.min(1, (1 - pop.life / pop.maxLife) * 1.6);
+      drawPixelText(ctx, pop.text, Math.round(pop.x), Math.round(pop.y), pop.color, 1, 'center', '#06101c');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ------------------------------------------------------------------------
+     11. UPDATE LOOP
+     ------------------------------------------------------------------------ */
+  function update(dt) {
+    // Aurora shimmer gently fades back to serene ambient level
+    state.auroraBoost = Math.max(0, state.auroraBoost - dt * 0.22);
+
+    if (state.shakeTime > 0) {
+      state.shakeTime = Math.max(0, state.shakeTime - dt);
+    }
+
+    // Ambient playful bead sliding on the Title Screen
+    if (state.screen === 'title') {
+      state.titleDemoTimer += dt;
+      if (state.titleDemoTimer > 1.75) {
+        state.titleDemoTimer = 0;
+        const r = Math.floor(Math.random() * 3);
+        const target = randInt(0, BEADS_PER_ROD);
+        setRodCount(r, target, false);
+      }
+    }
+
+    // Bead spring-damper physics (silky crisp tactile motion!)
+    const stiffness = 310;
+    const damping = 24;
+    for (let r = 0; r < 3; r++) {
+      for (let b = 0; b < BEADS_PER_ROD; b++) {
+        const restX = beadTargetX(r, b);
+        let tx = restX;
+        if (state.drag && state.drag.rod === r) {
+          const isMoving =
+            state.drag.mode === 'activate'
+              ? b >= state.drag.beadIndex && b < BEADS_PER_ROD - state.rods[r]
+              : b <= state.drag.beadIndex && b >= BEADS_PER_ROD - state.rods[r];
+          if (isMoving) {
+            const minX = beadTargetX(r, b, 0);
+            const maxX = beadTargetX(r, b, BEADS_PER_ROD);
+            tx = Math.max(minX, Math.min(maxX, restX + state.drag.deltaX));
+            state.beadPos[r][b] = tx;
+            state.beadVel[r][b] = 0;
+            continue;
+          }
+        }
+        const diff = tx - state.beadPos[r][b];
+        state.beadVel[r][b] += diff * stiffness * dt;
+        state.beadVel[r][b] *= Math.exp(-damping * dt);
+        state.beadPos[r][b] += state.beadVel[r][b] * dt;
+        if (Math.abs(diff) < 0.2 && Math.abs(state.beadVel[r][b]) < 0.5) {
+          state.beadPos[r][b] = tx;
+          state.beadVel[r][b] = 0;
+        }
+      }
+    }
+
+    if (state.screen === 'playing' && state.target) {
+      if (state.target.shake > 0) state.target.shake = Math.max(0, state.target.shake - dt);
+      if (state.feedbackTimer > 0) state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+
+      const isMatch = getAbacusValue() === state.target.value;
+      if (isMatch) {
+        state.target.matchTimer += dt;
+        if (state.target.matchTimer >= 0.28) {
+          confirmSolve(false);
+        }
+      } else {
+        state.target.matchTimer = 0;
+        if (state.mode === 'voyage') {
+          state.target.progress += dt / state.target.duration;
+          if (state.target.progress >= 1) {
+            handleMiss();
+          }
+        }
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     12. INPUT HANDLING (MOUSE, TOUCH & KEYBOARD)
+     ------------------------------------------------------------------------ */
+  function toVirtualCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) * vw) / Math.max(1, rect.width),
+      y: ((clientY - rect.top) * vh) / Math.max(1, rect.height)
+    };
+  }
+
+  function findButtonAt(x, y) {
+    for (let i = buttons.length - 1; i >= 0; i--) {
+      const b = buttons[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  function findBeadAt(x, y) {
+    const ab = layout.abacus;
+    if (x < ab.trackX - 6 || x > ab.trackRight + 6) return null;
+    for (let r = 0; r < 3; r++) {
+      const ry = ab.rodY[r];
+      if (Math.abs(y - ry) <= ab.rodSpacing * 0.48) {
+        // Check actual bead rectangles first (from right to left for natural overlap)
+        for (let b = 0; b < BEADS_PER_ROD; b++) {
+          const bx = state.beadPos[r][b];
+          if (x >= bx - 2 && x <= bx + ab.beadW + 2) {
+            return { rod: r, bead: b };
+          }
+        }
+        return { rod: r, bead: -1 };
+      }
+    }
+    return null;
+  }
+
+  function applyBeadClick(rod, bead) {
+    if (bead < 0) return;
+    const activeStart = BEADS_PER_ROD - state.rods[rod];
+    const isActive = bead >= activeStart;
+    if (isActive) {
+      // Slide this active bead (and any active beads to its left) back to rest!
+      const newCount = BEADS_PER_ROD - 1 - bead;
+      setRodCount(rod, newCount, true);
+    } else {
+      // Slide this resting bead (and any resting beads to its right) to active!
+      const newCount = BEADS_PER_ROD - bead;
+      setRodCount(rod, newCount, true);
+    }
+  }
+
+  function handlePointerDown(e) {
+    Sound.ensure();
+    const { x, y } = toVirtualCoords(e.clientX, e.clientY);
+    state.pointer.x = x;
+    state.pointer.y = y;
+    state.pointer.down = true;
+
+    const btn = findButtonAt(x, y);
+    if (btn) {
+      btn.onClick();
+      return;
+    }
+
+    if (state.screen === 'playing' || state.screen === 'title') {
+      const hit = findBeadAt(x, y);
+      if (hit && hit.bead >= 0) {
+        const isActive = hit.bead >= BEADS_PER_ROD - state.rods[hit.rod];
+        state.selectedRod = hit.rod;
+        state.drag = {
+          rod: hit.rod,
+          beadIndex: hit.bead,
+          startX: x,
+          lastX: x,
+          deltaX: 0,
+          mode: isActive ? 'deactivate' : 'activate',
+          moved: false
+        };
+        canvas.classList.add('is-grabbing');
+      } else if (hit && hit.rod >= 0 && state.screen === 'playing') {
+        state.selectedRod = hit.rod;
+      }
+    }
+  }
+
+  function handlePointerMove(e) {
+    const { x, y } = toVirtualCoords(e.clientX, e.clientY);
+    state.pointer.x = x;
+    state.pointer.y = y;
+
+    if (state.drag) {
+      state.drag.deltaX = x - state.drag.startX;
+      if (Math.abs(state.drag.deltaX) > 4) state.drag.moved = true;
+      state.drag.lastX = x;
+      return;
+    }
+
+    const btn = findButtonAt(x, y);
+    hoveredButtonId = btn ? btn.id : null;
+    const hitBead = (state.screen === 'playing' || state.screen === 'title') ? findBeadAt(x, y) : null;
+    canvas.classList.toggle('is-pointer', Boolean(btn || (hitBead && hitBead.bead >= 0)));
+  }
+
+  function handlePointerUp() {
+    state.pointer.down = false;
+    canvas.classList.remove('is-grabbing');
+    if (!state.drag) return;
+
+    const d = state.drag;
+    state.drag = null;
+
+    if (d.moved) {
+      // Respect drag direction!
+      if (d.mode === 'activate' && d.deltaX > 6) {
+        setRodCount(d.rod, BEADS_PER_ROD - d.beadIndex, true);
+      } else if (d.mode === 'deactivate' && d.deltaX < -6) {
+        setRodCount(d.rod, BEADS_PER_ROD - 1 - d.beadIndex, true);
+      }
+    } else {
+      applyBeadClick(d.rod, d.beadIndex);
+    }
+  }
+
+  function handleKeyDown(e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) {
+      e.preventDefault();
+    }
+
+    if (e.key === 'm' || e.key === 'M') {
+      save.muted = !save.muted;
+      persistSave();
+      if (!save.muted) Sound.playButton();
+      return;
+    }
+
+    if (state.screen === 'title') {
+      if (e.key === 'Enter' || e.key === ' ') startGame(state.mode);
+      return;
+    }
+
+    if (state.screen === 'gameover') {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') {
+        startGame(state.mode);
+      }
+      return;
+    }
+
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      state.screen = state.screen === 'paused' ? 'playing' : 'paused';
+      Sound.playButton();
+      return;
+    }
+
+    if (state.screen !== 'playing') return;
+
+    switch (e.key) {
+      case 'ArrowUp':
+      case 'w':
+      case 'W':
+        state.selectedRod = (state.selectedRod + 2) % 3;
+        Sound.playButton();
+        break;
+      case 'ArrowDown':
+      case 's':
+      case 'S':
+        state.selectedRod = (state.selectedRod + 1) % 3;
+        Sound.playButton();
+        break;
+      case 'ArrowRight':
+      case 'd':
+      case 'D':
+        setRodCount(state.selectedRod, state.rods[state.selectedRod] + 1, true);
+        break;
+      case 'ArrowLeft':
+      case 'a':
+      case 'A':
+        setRodCount(state.selectedRod, state.rods[state.selectedRod] - 1, true);
+        break;
+      case '1':
+        state.selectedRod = 0;
+        Sound.playButton();
+        break;
+      case '2':
+        state.selectedRod = 1;
+        Sound.playButton();
+        break;
+      case '3':
+        state.selectedRod = 2;
+        Sound.playButton();
+        break;
+      case 'r':
+      case 'R':
+      case 'Backspace':
+        resetAbacus(true);
+        break;
+      case 'Enter':
+      case ' ':
+        confirmSolve(true);
+        break;
+      case 'h':
+      case 'H':
+        save.showSum = !save.showSum;
+        persistSave();
+        Sound.playButton();
+        break;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     13. MAIN RENDER & ANIMATION LOOP
+     ------------------------------------------------------------------------ */
+  let lastTimestamp = performance.now();
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTimestamp) / 1000));
+    lastTimestamp = now;
+    const time = now / 1000;
+
+    update(dt);
+    buttons = [];
+
+    ctx.save();
+    if (state.shakeTime > 0) {
+      const sx = Math.round((Math.random() * 2 - 1) * state.shakeMag);
+      const sy = Math.round((Math.random() * 2 - 1) * state.shakeMag);
+      ctx.translate(sx, sy);
+    }
+
+    renderAnimatedBackdrop(time, dt, state.auroraBoost);
+
+    if (state.screen === 'playing' || state.screen === 'paused') {
+      renderTargetLantern(time);
+    }
+
+    renderAbacus(time);
+    renderParticlesAndPopups(dt);
+
+    if (state.screen === 'title') {
+      renderTitleOverlay(time);
+    } else if (state.screen === 'playing') {
+      renderHUD();
+    } else if (state.screen === 'paused') {
+      renderHUD();
+      renderModal(
+        'PAUSED',
+        [
+          ['SCORE', String(state.score)],
+          ['SOLVED', String(state.solved)],
+          ['MODE', state.mode.toUpperCase()]
+        ],
+        {
+          id: 'resume',
+          label: 'RESUME',
+          onClick: () => {
+            state.screen = 'playing';
+            Sound.playButton();
+          }
+        },
+        {
+          id: 'title',
+          label: 'TITLE',
+          onClick: () => {
+            state.screen = 'title';
+            Sound.playButton();
+          }
+        }
+      );
+    } else if (state.screen === 'gameover') {
+      renderModal(
+        'FJORD RESTS',
+        [
+          ['SCORE', String(state.score)],
+          ['BEST', String(save.bestScore)],
+          ['SOLVED', String(state.solved)],
+          ['MAX STREAK', `${state.maxStreak}X`]
+        ],
+        {
+          id: 'retry',
+          label: 'PLAY AGAIN',
+          onClick: () => startGame(state.mode)
+        },
+        {
+          id: 'title',
+          label: 'TITLE',
+          onClick: () => {
+            state.screen = 'title';
+            Sound.playButton();
+          }
+        }
+      );
+    }
+
+    // Draw registered pixel buttons on top
+    for (let i = 0; i < buttons.length; i++) {
+      const btn = buttons[i];
+      if (btn.id === 'mute') {
+        drawPixelButton({ ...btn, label: '' }, hoveredButtonId === btn.id);
+        renderMuteGlyph(btn);
+      } else {
+        drawPixelButton(btn, hoveredButtonId === btn.id);
+      }
+    }
+
+    // Foreground drifting snowflakes for rich parallax atmosphere
+    renderSnow(time, dt);
+    ctx.restore();
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------------------
+     14. INITIALIZATION
+     ------------------------------------------------------------------------ */
+  function init() {
+    loadSave();
+    state.mode = save.mode || 'voyage';
+    resizeCanvas();
+    snapBeadsImmediate();
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      snapBeadsImmediate();
+    });
+
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('keydown', handleKeyDown);
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (state.screen === 'playing') resetAbacus(true);
+    });
+
+    requestAnimationFrame(frame);
+  }
+
+  init();
+})();
