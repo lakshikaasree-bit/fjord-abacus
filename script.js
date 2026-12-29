@@ -278,6 +278,37 @@
     { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96 },
     { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88 }
   ];
+  const TUTORIAL_CARDS = [
+    {
+      title: 'BEAD MOVEMENT',
+      lines: [
+        'CLICK OR DRAG BEADS RIGHT',
+        'TO ADD THEM TO YOUR COUNT.',
+        'SLIDE THEM LEFT TO REST.',
+        'OR USE LEFT/RIGHT ARROWS.'
+      ],
+      showLegend: false
+    },
+    {
+      title: 'COLUMN VALUES',
+      lines: [
+        'EACH RAIL HAS ITS OWN VALUE:',
+        'MOVE BETWEEN RAILS WITH',
+        'UP / DOWN, TAB, OR 1-3.'
+      ],
+      showLegend: true
+    },
+    {
+      title: 'TARGET SUMS',
+      lines: [
+        'MATCH THE FLOATING NUMBER!',
+        'GREEN COLUMN = BALANCED',
+        'RED COLUMN = ADJUST IT',
+        'AUTO-SEALS OR PRESS SPACE.'
+      ],
+      showLegend: false
+    }
+  ];
   const TUTORIAL_STEPS = [
     {
       expr: '3',
@@ -1636,6 +1667,8 @@
     ],
     rodPulse: [0, 0, 0],
     hoveredBead: null, // { rod, bead }
+    tutorialActive: false,
+    tutorialPage: 0,
     inputMode: 'mouse', // 'mouse' | 'keyboard'
     score: 0,
     solved: 0,
@@ -1996,6 +2029,8 @@
     persistSave();
 
     state.screen = 'playing';
+    state.tutorialActive = levelId === 1;
+    state.tutorialPage = 0;
     state.score = 0;
     state.solved = 0;
     state.streak = 0;
@@ -2718,6 +2753,24 @@
     }
 
     // Simple, high-contrast controls instructions strip anchored cleanly at the bottom
+    if (state.screen === 'playing' && state.tutorialActive) {
+      if (e.key === 'Escape') {
+        state.tutorialActive = false;
+        Sound.playButton();
+      } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+        Sound.playButton();
+        if (state.tutorialPage >= TUTORIAL_CARDS.length - 1) {
+          state.tutorialActive = false;
+        } else {
+          state.tutorialPage += 1;
+        }
+      } else if (e.key === 'ArrowLeft' && state.tutorialPage > 0) {
+        state.tutorialPage -= 1;
+        Sound.playButton();
+      }
+      return;
+    }
+
     if (state.screen === 'playing') {
       const hintText = isPortrait
         ? 'TAP OR DRAG BEADS · TAP COL TO SELECT'
@@ -3065,6 +3118,94 @@
     }, { accent: 'icePrimary', scale: 1 });
   }
 
+  function renderInteractiveTutorialCard() {
+    const page = TUTORIAL_CARDS[state.tutorialPage];
+    if (!page) {
+      state.tutorialActive = false;
+      return;
+    }
+
+    ctx.fillStyle = 'rgba(6, 18, 36, 0.56)';
+    ctx.fillRect(0, 0, vw, vh);
+
+    const cardW = Math.min(vw - 24, 268);
+    const cardH = 148;
+    const cx = Math.round((vw - cardW) / 2);
+    const cy = Math.round((vh - cardH) / 2 - 8);
+
+    drawIcyPanel(cx, cy, cardW, cardH, 'rgba(11, 34, 58, 0.95)');
+    drawSnowCaps(cx, cy, cardW);
+
+    // Step indicator badge (e.g. 1 / 3)
+    drawPixelText(
+      ctx,
+      `GUIDE ${state.tutorialPage + 1}/${TUTORIAL_CARDS.length}`,
+      vw / 2,
+      cy + 10,
+      '#9efce7',
+      1,
+      'center',
+      '#061220'
+    );
+
+    // Card title
+    drawPixelText(ctx, page.title, vw / 2, cy + 22, '#f6fdff', 2, 'center', '#1c5373');
+
+    // Optional color-coded bead legend on Column Values card
+    let textStartY = cy + 46;
+    if (page.showLegend) {
+      const legY = cy + 44;
+      const items = [
+        { label: '100', col: ROD_META[0].mid, hi: ROD_META[0].light },
+        { label: '10', col: ROD_META[1].mid, hi: ROD_META[1].light },
+        { label: '1', col: ROD_META[2].mid, hi: ROD_META[2].light }
+      ];
+      const spacing = Math.floor((cardW - 36) / 3);
+      items.forEach((it, idx) => {
+        const ix = cx + 22 + idx * spacing;
+        ctx.fillStyle = it.col;
+        ctx.fillRect(ix, legY, 12, 9);
+        ctx.fillStyle = it.hi;
+        ctx.fillRect(ix + 1, legY + 1, 10, 2);
+        drawPixelText(ctx, `=${it.label}`, ix + 15, legY + 1, '#eafaff', 1, 'left');
+      });
+      textStartY = cy + 62;
+    }
+
+    // Body explanation lines
+    page.lines.forEach((line, i) => {
+      const col = line.includes('GREEN') ? '#8ef5c8' : line.includes('RED') ? '#ffadb4' : '#ddf4fc';
+      drawPixelText(ctx, line, vw / 2, textStartY + i * 13, col, 1, 'center', '#071a30');
+    });
+
+    // Progress dots
+    const dotY = cy + cardH - 36;
+    for (let i = 0; i < TUTORIAL_CARDS.length; i++) {
+      const dx = Math.round(vw / 2 + (i - 1) * 10 - 2);
+      ctx.fillStyle = i === state.tutorialPage ? '#f4fcff' : 'rgba(130, 200, 224, 0.35)';
+      ctx.fillRect(dx, dotY, 4, 4);
+    }
+
+    // Functional SKIP and NEXT / START buttons
+    const btnY = cy + cardH - 27;
+    const bw = Math.floor((cardW - 34) / 2);
+    const isLast = state.tutorialPage >= TUTORIAL_CARDS.length - 1;
+
+    registerButton('tut-skip', cx + 14, btnY, bw, 20, 'SKIP', () => {
+      state.tutorialActive = false;
+      Sound.playButton();
+    }, { accent: 'ice', scale: 1 });
+
+    registerButton('tut-next', cx + 20 + bw, btnY, bw, 20, isLast ? 'START' : 'NEXT', () => {
+      Sound.playButton();
+      if (isLast) {
+        state.tutorialActive = false;
+      } else {
+        state.tutorialPage += 1;
+      }
+    }, { accent: 'icePrimary', scale: 1 });
+  }
+
   function renderModal(title, stats, primaryBtn, secondaryBtn) {
     ctx.fillStyle = 'rgba(6, 18, 36, 0.62)';
     ctx.fillRect(0, 0, vw, vh);
@@ -3239,7 +3380,7 @@
       resolveBeadCollisions(r, -1, false);
     }
 
-    if (state.screen === 'playing' && state.target) {
+    if (state.screen === 'playing' && state.target && !state.tutorialActive) {
       if (state.target.shake > 0) state.target.shake = Math.max(0, state.target.shake - dt);
       if (state.feedbackTimer > 0) state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
 
@@ -3334,6 +3475,24 @@
         // Ignore background abacus clicks while menu overlay is open
         return;
       }
+    }
+
+    if (state.screen === 'playing' && state.tutorialActive) {
+      if (e.key === 'Escape') {
+        state.tutorialActive = false;
+        Sound.playButton();
+      } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+        Sound.playButton();
+        if (state.tutorialPage >= TUTORIAL_CARDS.length - 1) {
+          state.tutorialActive = false;
+        } else {
+          state.tutorialPage += 1;
+        }
+      } else if (e.key === 'ArrowLeft' && state.tutorialPage > 0) {
+        state.tutorialPage -= 1;
+        Sound.playButton();
+      }
+      return;
     }
 
     if (state.screen === 'playing') {
@@ -3607,6 +3766,9 @@
       renderInstructionsOverlay();
     } else if (state.screen === 'playing') {
       renderHUD();
+      if (state.tutorialActive) {
+        renderInteractiveTutorialCard();
+      }
     } else if (state.screen === 'paused') {
       renderHUD();
       renderModal(
