@@ -1615,9 +1615,116 @@
     drag: null // { rod, beadIndex, startX, currentOffset, moved }
   };
 
+  function beadBounds(beadIdx) {
+    const ab = layout.abacus;
+    const min = ab.trackX + beadIdx * ab.beadStride;
+    const max = ab.trackRight - ab.beadW - (BEADS_PER_ROD - 1 - beadIdx) * ab.beadStride;
+    return { min, max, mid: (min + max) * 0.5 };
+  }
+
+  function resolveBeadCollisions(rodIdx, anchorIdx = -1, emitFx = false) {
+    const pos = state.beadPos[rodIdx];
+    const vel = state.beadVel[rodIdx];
+    const ab = layout.abacus;
+    const stride = ab.beadStride;
+
+    // 1. Clamp anchor (or all beads) strictly inside rail boundaries
+    if (anchorIdx >= 0 && anchorIdx < BEADS_PER_ROD) {
+      const b = beadBounds(anchorIdx);
+      if (pos[anchorIdx] < b.min) {
+        pos[anchorIdx] = b.min;
+        if (vel[anchorIdx] < 0) vel[anchorIdx] = 0;
+      } else if (pos[anchorIdx] > b.max) {
+        pos[anchorIdx] = b.max;
+        if (vel[anchorIdx] > 0) vel[anchorIdx] = 0;
+      }
+      // Push beads to the RIGHT of anchor
+      for (let i = anchorIdx + 1; i < BEADS_PER_ROD; i++) {
+        const minSep = pos[i - 1] + stride;
+        if (pos[i] < minSep) {
+          if (emitFx && minSep - pos[i] > 1.2 && Math.random() < 0.25) {
+            state.particles.push({
+              x: pos[i],
+              y: ab.rodY[rodIdx] + (Math.random() * 8 - 4),
+              vx: 14 + Math.random() * 16,
+              vy: -10 - Math.random() * 12,
+              life: 0,
+              maxLife: 0.18,
+              color: ROD_META[rodIdx].light,
+              size: 1
+            });
+          }
+          pos[i] = minSep;
+          if (vel[i] < vel[i - 1]) vel[i] = vel[i - 1] * 0.85;
+        }
+      }
+      // Push beads to the LEFT of anchor
+      for (let i = anchorIdx - 1; i >= 0; i--) {
+        const maxSep = pos[i + 1] - stride;
+        if (pos[i] > maxSep) {
+          if (emitFx && pos[i] - maxSep > 1.2 && Math.random() < 0.25) {
+            state.particles.push({
+              x: pos[i] + ab.beadW,
+              y: ab.rodY[rodIdx] + (Math.random() * 8 - 4),
+              vx: -14 - Math.random() * 16,
+              vy: -10 - Math.random() * 12,
+              life: 0,
+              maxLife: 0.18,
+              color: ROD_META[rodIdx].light,
+              size: 1
+            });
+          }
+          pos[i] = maxSep;
+          if (vel[i] > vel[i + 1]) vel[i] = vel[i + 1] * 0.85;
+        }
+      }
+    }
+
+    // 2. Two-pass global non-overlap & hard rail-wall constraint enforcement
+    // Left-to-right wall + separation pass
+    if (pos[0] < ab.trackX) {
+      pos[0] = ab.trackX;
+      if (vel[0] < 0) vel[0] = 0;
+    }
+    for (let i = 1; i < BEADS_PER_ROD; i++) {
+      const minX = pos[i - 1] + stride;
+      if (pos[i] < minX) {
+        pos[i] = minX;
+        if (vel[i] < vel[i - 1]) vel[i] = vel[i - 1] * 0.5;
+      }
+    }
+    // Right-to-left wall + separation pass
+    const lastIdx = BEADS_PER_ROD - 1;
+    const rightWall = ab.trackRight - ab.beadW;
+    if (pos[lastIdx] > rightWall) {
+      pos[lastIdx] = rightWall;
+      if (vel[lastIdx] > 0) vel[lastIdx] = 0;
+    }
+    for (let i = lastIdx - 1; i >= 0; i--) {
+      const maxX = pos[i + 1] - stride;
+      if (pos[i] > maxX) {
+        pos[i] = maxX;
+        if (vel[i] > vel[i + 1]) vel[i] = vel[i + 1] * 0.5;
+      }
+    }
+  }
+
+  function countActiveBeadsFromPositions(rodIdx, velLookaheadSec = 0) {
+    const pos = state.beadPos[rodIdx];
+    const vel = state.beadVel[rodIdx];
+    let count = 0;
+    for (let b = 0; b < BEADS_PER_ROD; b++) {
+      const { mid } = beadBounds(b);
+      if (pos[b] + vel[b] * velLookaheadSec >= mid) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   function getPreviewRodCount(rodIdx) {
     if (state.drag && state.drag.rod === rodIdx && state.drag.moved) {
-      return state.drag.previewCount;
+      return countActiveBeadsFromPositions(rodIdx);
     }
     return state.rods[rodIdx];
   }
@@ -2091,6 +2198,12 @@
       ctx.fillStyle = isDraggingThisRod ? '#d6f5ff' : PALETTE.ironLight;
       ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 1);
 
+      // Subtle center snap-threshold notch on the rail (where bead flips active/resting)
+      const snapMidX = Math.round((ab.trackX + ab.trackRight) / 2);
+      ctx.fillStyle = isDraggingThisRod ? 'rgba(150, 240, 255, 0.72)' : 'rgba(130, 210, 232, 0.28)';
+      ctx.fillRect(snapMidX, ry - Math.round(ab.beadH / 2) - 3, 1, 2);
+      ctx.fillRect(snapMidX, ry + Math.round(ab.beadH / 2) + 1, 1, 2);
+
       // Compute which bead group is hovered so player previews exact move
       const hBead = isPlaying && !state.drag && state.hoveredBead && state.hoveredBead.rod === r
         ? state.hoveredBead.bead
@@ -2103,9 +2216,7 @@
         const active = b >= activeStart;
         const inHoverGroup = hBead >= 0 && (hIsActive ? (b <= hBead && b >= activeStart) : (b >= hBead && b < activeStart));
         const inDragGroup = isDraggingThisRod && (
-          state.drag.mode === 'activate'
-            ? (b >= state.drag.beadIndex && b < activeStart)
-            : (b <= state.drag.beadIndex && b >= activeStart)
+          b === state.drag.beadIndex || Math.abs(state.beadVel[r][b]) > 6
         );
         const glowAmt = state.beadGlow[r][b];
         const liftY = inDragGroup ? -1 : inHoverGroup ? -1 : 0;
@@ -2833,50 +2944,54 @@
       }
     }
 
-    // Bead spring-damper physics (silky crisp tactile sliding!)
-    const stiffness = 290;
-    const damping = 21;
+    // Bead spring-damper physics with rigid-body collision & hard rail clamping!
+    const stiffness = 300;
+    const damping = 22;
     for (let r = 0; r < 3; r++) {
-      for (let b = 0; b < BEADS_PER_ROD; b++) {
-        const restX = beadTargetX(r, b);
-        let tx = restX;
-        if (state.drag && state.drag.rod === r) {
-          const isMoving =
-            state.drag.mode === 'activate'
-              ? b >= state.drag.beadIndex && b < BEADS_PER_ROD - state.rods[r]
-              : b <= state.drag.beadIndex && b >= BEADS_PER_ROD - state.rods[r];
-          if (isMoving) {
-            const minX = beadTargetX(r, b, 0);
-            const maxX = beadTargetX(r, b, BEADS_PER_ROD);
-            tx = Math.max(minX, Math.min(maxX, restX + state.drag.deltaX));
-            // Smooth 1:1 follow with subtle magnetic ease & frost trail
-            const prevX = state.beadPos[r][b];
-            state.beadPos[r][b] += (tx - prevX) * Math.min(1, dt * 36);
-            state.beadVel[r][b] = (state.beadPos[r][b] - prevX) / Math.max(0.008, dt);
-            if (Math.abs(state.beadPos[r][b] - prevX) > 1.2 && Math.random() < 0.35) {
-              state.particles.push({
-                x: state.beadPos[r][b] + layout.abacus.beadW / 2,
-                y: layout.abacus.rodY[r] + (Math.random() * 10 - 5),
-                vx: -state.beadVel[r][b] * 0.12,
-                vy: -8 - Math.random() * 12,
-                life: 0,
-                maxLife: 0.22,
-                color: ROD_META[r].light,
-                size: 1
-              });
-            }
-            continue;
+      const isDraggingRod = Boolean(state.drag && state.drag.rod === r && state.drag.moved);
+      if (isDraggingRod) {
+        const d = state.drag;
+        const anchor = d.beadIndex;
+        const b = beadBounds(anchor);
+        const targetAnchorX = Math.max(b.min, Math.min(b.max, d.anchorStartX + d.deltaX));
+        const prevAnchorX = state.beadPos[r][anchor];
+        state.beadPos[r][anchor] = prevAnchorX + (targetAnchorX - prevAnchorX) * Math.min(1, dt * 42);
+        state.beadVel[r][anchor] = (state.beadPos[r][anchor] - prevAnchorX) / Math.max(0.008, dt);
+
+        // Push neighboring beads cleanly left & right with exact collision detection
+        resolveBeadCollisions(r, anchor, true);
+
+        // Update displayed rod count & play clack immediately whenever a bead crosses midpoint!
+        const liveCount = countActiveBeadsFromPositions(r);
+        if (liveCount !== state.rods[r]) {
+          const prevCount = state.rods[r];
+          state.rods[r] = liveCount;
+          state.rodPulse[r] = 1;
+          const delta = Math.abs(liveCount - prevCount);
+          const lo = Math.min(BEADS_PER_ROD - prevCount, BEADS_PER_ROD - liveCount);
+          const hi = Math.max(BEADS_PER_ROD - prevCount, BEADS_PER_ROD - liveCount);
+          for (let bi = Math.max(0, lo); bi < Math.min(BEADS_PER_ROD, hi); bi++) {
+            state.beadGlow[r][bi] = 1;
           }
+          Sound.playClack(r, delta);
         }
+        continue;
+      }
+
+      // Free spring-snapping toward exact resting (left) or active (right) rail slots
+      for (let b = 0; b < BEADS_PER_ROD; b++) {
+        const tx = beadTargetX(r, b);
         const diff = tx - state.beadPos[r][b];
         state.beadVel[r][b] += diff * stiffness * dt;
         state.beadVel[r][b] *= Math.exp(-damping * dt);
         state.beadPos[r][b] += state.beadVel[r][b] * dt;
-        if (Math.abs(diff) < 0.18 && Math.abs(state.beadVel[r][b]) < 0.45) {
+        if (Math.abs(diff) < 0.16 && Math.abs(state.beadVel[r][b]) < 0.4) {
           state.beadPos[r][b] = tx;
           state.beadVel[r][b] = 0;
         }
       }
+      // Guarantee zero overlap and strict rail boundaries every single frame
+      resolveBeadCollisions(r, -1, false);
     }
 
     if (state.screen === 'playing' && state.target) {
@@ -2978,19 +3093,17 @@
     if (state.screen === 'playing') {
       const hit = findBeadAt(x, y);
       if (hit && hit.bead >= 0) {
-        const isActive = hit.bead >= BEADS_PER_ROD - state.rods[hit.rod];
         state.selectedRod = hit.rod;
         state.hoveredBead = hit;
         state.drag = {
           rod: hit.rod,
           beadIndex: hit.bead,
+          anchorStartX: state.beadPos[hit.rod][hit.bead],
           startX: x,
           lastX: x,
           lastMoveTime: performance.now(),
           velocityX: 0,
           deltaX: 0,
-          mode: isActive ? 'deactivate' : 'activate',
-          previewCount: state.rods[hit.rod],
           moved: false
         };
         canvas.classList.add('is-grabbing');
@@ -3026,16 +3139,7 @@
       d.deltaX = x - d.startX;
       d.lastX = x;
       d.lastMoveTime = now;
-      if (Math.abs(d.deltaX) > 3) d.moved = true;
-
-      // Compute live preview count so right digit counter & SUM update while sliding!
-      const travelSpan = Math.max(18, beadTargetX(d.rod, d.beadIndex, BEADS_PER_ROD) - beadTargetX(d.rod, d.beadIndex, 0));
-      const threshold = Math.min(28, travelSpan * 0.28);
-      if (d.mode === 'activate') {
-        d.previewCount = d.deltaX > threshold ? (BEADS_PER_ROD - d.beadIndex) : state.rods[d.rod];
-      } else {
-        d.previewCount = d.deltaX < -threshold ? (BEADS_PER_ROD - 1 - d.beadIndex) : state.rods[d.rod];
-      }
+      if (Math.abs(d.deltaX) > 2.5) d.moved = true;
       return;
     }
 
@@ -3055,13 +3159,14 @@
     state.drag = null;
 
     if (d.moved) {
-      // Snap cleanly using both drag distance AND flick velocity!
-      const travelSpan = Math.max(18, beadTargetX(d.rod, d.beadIndex, BEADS_PER_ROD) - beadTargetX(d.rod, d.beadIndex, 0));
-      const threshold = Math.min(28, travelSpan * 0.26);
-      if (d.mode === 'activate' && (d.deltaX > threshold || d.velocityX > 190)) {
-        setRodCount(d.rod, BEADS_PER_ROD - d.beadIndex, true);
-      } else if (d.mode === 'deactivate' && (d.deltaX < -threshold || d.velocityX < -190)) {
-        setRodCount(d.rod, BEADS_PER_ROD - 1 - d.beadIndex, true);
+      // Snap cleanly to nearest valid count using collision-resolved positions + light flick lookahead
+      const flickSec = Math.max(-0.06, Math.min(0.06, d.velocityX * 0.00018));
+      const snapped = countActiveBeadsFromPositions(d.rod, flickSec);
+      if (snapped !== state.rods[d.rod]) {
+        setRodCount(d.rod, snapped, true);
+      } else {
+        // Gentle settle pulse even if snapping back to current slot
+        state.rodPulse[d.rod] = Math.max(state.rodPulse[d.rod], 0.45);
       }
     } else {
       applyBeadClick(d.rod, d.beadIndex);
