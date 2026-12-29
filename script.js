@@ -593,16 +593,24 @@
     const beadH = Math.max(14, Math.min(isPortrait ? 24 : 23, Math.round(rodSpacing * 0.66)));
     const beadStride = beadW + 1;
 
-    // Lantern glides cleanly in the open fjord channel above the abacus
-    const channelGap = frameY - horizonY;
+    // Lantern glides cleanly above the 3-column balance bar & abacus
+    const colBarH = isPortrait ? 16 : 17;
+    const colBarY = frameY - colBarH - 2;
+    const channelGap = colBarY - horizonY;
     const lanternY = Math.round(
-      Math.min(frameY - 28, Math.max(36, horizonY + Math.max(10, channelGap * 0.36)))
+      Math.min(colBarY - 24, Math.max(32, horizonY + Math.max(6, channelGap * 0.34)))
     );
 
     layout = {
       horizonY,
       waterBottomY,
       lanternY,
+      colBar: {
+        x: frameX,
+        y: colBarY,
+        w: frameW,
+        h: colBarH
+      },
       abacus: {
         x: frameX,
         y: frameY,
@@ -1736,6 +1744,30 @@
     return state.rods[0] * 100 + state.rods[1] * 10 + state.rods[2];
   }
 
+  function getColumnBalance(targetValue = state.target ? state.target.value : null) {
+    return ROD_META.map((meta, r) => {
+      const currentDigit = getPreviewRodCount(r);
+      const currentSum = currentDigit * meta.place;
+      const hasTarget = typeof targetValue === 'number';
+      const targetDigit = hasTarget ? Math.floor(targetValue / meta.place) % 10 : null;
+      const targetSum = hasTarget ? targetDigit * meta.place : null;
+      const balanced = hasTarget ? currentDigit === targetDigit : null;
+      const diff = hasTarget ? currentDigit - targetDigit : 0;
+      return {
+        rod: r,
+        place: meta.place,
+        label: `${meta.label}S`,
+        shortLabel: meta.label,
+        currentDigit,
+        currentSum,
+        targetDigit,
+        targetSum,
+        diff,
+        balanced
+      };
+    });
+  }
+
   function beadTargetX(rodIdx, beadIdx, count = state.rods[rodIdx]) {
     const ab = layout.abacus;
     const isActive = beadIdx >= BEADS_PER_ROD - count;
@@ -2058,6 +2090,62 @@
   /* ------------------------------------------------------------------------
      10. ABACUS & TARGET RENDERING
      ------------------------------------------------------------------------ */
+  function drawPixelCheck(x, y, color = '#b8ffe0') {
+    const pts = [[0, 3], [1, 4], [2, 3], [3, 2], [4, 1], [5, 0]];
+    ctx.fillStyle = color;
+    pts.forEach(([px, py]) => ctx.fillRect(x + px, y + py, 1, 1));
+  }
+
+  function drawPixelCross(x, y, color = '#ffb8bd') {
+    ctx.fillStyle = color;
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(x + i, y + i, 1, 1);
+      ctx.fillRect(x + 4 - i, y + i, 1, 1);
+    }
+  }
+
+  function renderColumnBalanceBar(cols) {
+    if (!layout.colBar || !cols || cols[0].balanced === null) return;
+    const { x, y, w, h } = layout.colBar;
+    const gap = isPortrait ? 3 : 5;
+    const cardW = Math.floor((w - gap * 2) / 3);
+
+    cols.forEach((col, i) => {
+      const cx = x + i * (cardW + gap);
+      const cw = i === 2 ? w - i * (cardW + gap) : cardW;
+      const isBalanced = col.balanced;
+      const isSelected = state.selectedRod === col.rod;
+
+      // Highlight correctly balanced columns in GREEN, incorrect in RED
+      drawPixelPanel(cx, y, cw, h, {
+        bg: isBalanced ? 'rgba(15, 68, 52, 0.94)' : 'rgba(78, 24, 38, 0.94)',
+        border: isBalanced
+          ? (isSelected ? '#baffdf' : '#3ee09c')
+          : (isSelected ? '#ffd1d5' : '#ed646d'),
+        borderHi: isBalanced ? '#d6ffec' : '#ffc2c7',
+        borderDark: isBalanced ? '#0b2b22' : '#38111a',
+        shadow: true
+      });
+
+      const textY = y + Math.floor((h - 7) / 2);
+      const textCol = isBalanced ? '#dcffee' : '#ffe2e5';
+      const labelStr = isPortrait
+        ? `${col.shortLabel}:${col.currentDigit}/${col.targetDigit}`
+        : `${col.label} ${col.currentSum}/${col.targetSum}`;
+
+      drawPixelText(ctx, labelStr, cx + (isPortrait ? 5 : 7), textY, textCol, 1, 'left', 'rgba(0,0,0,0.45)');
+
+      // Crisp green checkmark when balanced, red cross when incorrect
+      const iconX = cx + cw - (isPortrait ? 9 : 11);
+      const iconY = y + Math.floor((h - 5) / 2);
+      if (isBalanced) {
+        drawPixelCheck(iconX, iconY, '#99ffd1');
+      } else {
+        drawPixelCross(iconX, iconY, '#ffadb4');
+      }
+    });
+  }
+
   function renderAbacus(time) {
     const ab = layout.abacus;
     const fx = ab.x;
@@ -2127,15 +2215,17 @@
     ctx.fillStyle = 'rgba(130, 224, 248, 0.16)';
     ctx.fillRect(ab.trackRight - 2, inY + 2, 1, inH - 4);
 
-    // Snowdrifts perched softly on top of the abacus frame
-    ctx.fillStyle = '#f2fcff';
-    ctx.fillRect(fx + 10, fy - 2, 26, 3);
-    ctx.fillRect(fx + 14, fy - 3, 16, 1);
-    ctx.fillRect(fx + fw - 42, fy - 2, 28, 3);
-    ctx.fillRect(fx + fw - 36, fy - 3, 14, 1);
-    ctx.fillStyle = '#b9e2f0';
-    ctx.fillRect(fx + 10, fy, 26, 1);
-    ctx.fillRect(fx + fw - 42, fy, 28, 1);
+    // Snowdrifts perched softly on top of the abacus frame (hidden during active column bar)
+    if (state.screen !== 'playing') {
+      ctx.fillStyle = '#f2fcff';
+      ctx.fillRect(fx + 10, fy - 2, 26, 3);
+      ctx.fillRect(fx + 14, fy - 3, 16, 1);
+      ctx.fillRect(fx + fw - 42, fy - 2, 28, 3);
+      ctx.fillRect(fx + fw - 36, fy - 3, 14, 1);
+      ctx.fillStyle = '#b9e2f0';
+      ctx.fillRect(fx + 10, fy, 26, 1);
+      ctx.fillRect(fx + fw - 42, fy, 28, 1);
+    }
 
     // Brass frost-rimmed corner brackets & rivets
     const corners = [
@@ -2153,10 +2243,17 @@
       ctx.fillRect(cx + 2, cy + 2, 2, 2);
     });
 
-    // Draw the 3 Horizontal Rails (100s, 10s, 1s)
+    // Draw the 3 Horizontal Rails (100s, 10s, 1s) with Column Balancing highlights
     const isPlaying = state.screen === 'playing';
     const liveTotal = getAbacusValue(true);
-    const isMatching = isPlaying && state.target && liveTotal === state.target.value;
+    const hasTarget = isPlaying && Boolean(state.target);
+    const cols = hasTarget ? getColumnBalance(state.target.value) : null;
+    const isMatching = hasTarget && cols.every((c) => c.balanced);
+
+    // Top 3-column numerical balance strip showing target & sum per column
+    if (hasTarget) {
+      renderColumnBalanceBar(cols);
+    }
 
     for (let r = 0; r < 3; r++) {
       const meta = ROD_META[r];
@@ -2164,31 +2261,64 @@
       const isSelected = isPlaying && state.selectedRod === r;
       const previewDigit = getPreviewRodCount(r);
       const isDraggingThisRod = Boolean(state.drag && state.drag.rod === r);
+      const colStatus = cols ? cols[r] : null;
+      const isColBalanced = colStatus ? colStatus.balanced : null;
 
-      // Subtle active zone tint on the right side of each horizontal rail
-      if (previewDigit > 0) {
+      // Subtle active zone tint on the right side of each horizontal rail (GREEN if balanced, RED if wrong!)
+      if (hasTarget) {
+        const tintCol = isColBalanced
+          ? 'rgba(52, 224, 152, 0.16)'
+          : 'rgba(235, 86, 98, 0.13)';
+        ctx.fillStyle = tintCol;
+        ctx.fillRect(ab.trackX - 2, ry - Math.round(ab.beadH / 2) - 2, ab.trackW + 4, ab.beadH + 4);
+      } else if (previewDigit > 0) {
         const rightMostLeft = beadTargetX(r, BEADS_PER_ROD - previewDigit, previewDigit);
-        ctx.fillStyle = isMatching ? 'rgba(110, 245, 200, 0.14)' : 'rgba(150, 224, 248, 0.08)';
+        ctx.fillStyle = 'rgba(150, 224, 248, 0.08)';
         ctx.fillRect(rightMostLeft - 2, ry - Math.round(ab.beadH / 2) - 2, ab.trackRight - rightMostLeft + 3, ab.beadH + 4);
       }
 
       // Keyboard / selection indicator diamond on left badge
       if (isSelected) {
-        ctx.fillStyle = 'rgba(143, 224, 240, 0.14)';
+        ctx.fillStyle = isColBalanced === true
+          ? 'rgba(72, 232, 160, 0.18)'
+          : isColBalanced === false
+            ? 'rgba(240, 96, 108, 0.18)'
+            : 'rgba(143, 224, 240, 0.14)';
         ctx.fillRect(ab.badgeX - 1, ry - Math.round(ab.beadH / 2) - 2, ab.badgeW + 2, ab.beadH + 4);
-        ctx.fillStyle = meta.glow;
+        ctx.fillStyle = isColBalanced === true ? '#6ef7be' : isColBalanced === false ? '#ff8f96' : meta.glow;
         ctx.fillRect(fx + 2, ry - 2, 3, 4);
       }
 
-      // Left place-value rune badge (100 / 10 / 1)
+      // Left place-value rune badge (turns GREEN when balanced, RED when wrong!)
       drawPixelPanel(ab.badgeX, ry - 8, ab.badgeW, 16, {
-        bg: isSelected ? '#1d3a59' : '#102238',
-        border: isSelected ? meta.glow : meta.base,
-        borderHi: meta.light,
-        borderDark: meta.dark,
+        bg: isColBalanced === true
+          ? '#124a38'
+          : isColBalanced === false
+            ? '#4a1b27'
+            : (isSelected ? '#1d3a59' : '#102238'),
+        border: isColBalanced === true
+          ? '#42e09c'
+          : isColBalanced === false
+            ? '#ed646d'
+            : (isSelected ? meta.glow : meta.base),
+        borderHi: isColBalanced === true
+          ? '#c4ffe5'
+          : isColBalanced === false
+            ? '#ffc0c5'
+            : meta.light,
+        borderDark: isColBalanced === true ? '#0b2b22' : isColBalanced === false ? '#301018' : meta.dark,
         shadow: false
       });
-      drawPixelText(ctx, meta.label, ab.badgeX + ab.badgeW / 2, ry - 3, meta.text, 1, 'center', '#081220');
+      drawPixelText(
+        ctx,
+        meta.label,
+        ab.badgeX + ab.badgeW / 2,
+        ry - 3,
+        isColBalanced === true ? '#d4ffeb' : isColBalanced === false ? '#ffe0e3' : meta.text,
+        1,
+        'center',
+        '#081220'
+      );
 
       // Gleaming horizontal frost-steel rail with bead tick grooves
       ctx.fillStyle = PALETTE.ironDark;
@@ -2288,22 +2418,45 @@
         }
       }
 
-      // Right live digit counter plaque (0..9) with subtle pop pulse on change
+      // Right live digit counter plaque (GREEN if balanced, RED + directional hint if incorrect!)
       const pulseLift = Math.round(state.rodPulse[r] * 1.5);
       const digitActive = previewDigit > 0;
+      const tallyBg = isColBalanced === true
+        ? '#124f3a'
+        : isColBalanced === false
+          ? '#4f1b28'
+          : (digitActive ? (isDraggingThisRod ? '#214d6e' : '#18344f') : '#0d1d30');
+      const tallyBorder = isColBalanced === true
+        ? '#45e6a0'
+        : isColBalanced === false
+          ? '#f06970'
+          : (digitActive || isDraggingThisRod) ? meta.light : '#2c4863';
+      const tallyHi = isColBalanced === true
+        ? '#c8ffe6'
+        : isColBalanced === false
+          ? '#ffc4c9'
+          : (digitActive ? '#ffffff' : '#43698c');
+
       drawPixelPanel(ab.tallyX, ry - 9 - pulseLift, ab.tallyW, 18, {
-        bg: digitActive ? (isDraggingThisRod ? '#214d6e' : '#18344f') : '#0d1d30',
-        border: isMatching ? '#6ef7d4' : (digitActive || isDraggingThisRod) ? meta.light : '#2c4863',
-        borderHi: isMatching ? '#d2fff3' : digitActive ? '#ffffff' : '#43698c',
-        borderDark: '#0b1826',
+        bg: tallyBg,
+        border: tallyBorder,
+        borderHi: tallyHi,
+        borderDark: isColBalanced === true ? '#0a2b20' : isColBalanced === false ? '#301018' : '#0b1826',
         shadow: false
       });
+      const tallyLabel = hasTarget
+        ? `${previewDigit}${isColBalanced ? '' : (colStatus.diff < 0 ? '>' : '<')}`
+        : String(previewDigit);
       drawPixelText(
         ctx,
-        String(previewDigit),
+        tallyLabel,
         ab.tallyX + ab.tallyW / 2,
         ry - 3 - pulseLift,
-        digitActive ? (isMatching ? '#c9fff1' : meta.text) : '#51738f',
+        isColBalanced === true
+          ? '#d6ffec'
+          : isColBalanced === false
+            ? '#ffe0e3'
+            : (digitActive ? meta.text : '#51738f'),
         1,
         'center',
         '#06101c'
@@ -3091,6 +3244,15 @@
     }
 
     if (state.screen === 'playing') {
+      // Clicking a top column balance card focuses that rail
+      if (layout.colBar && y >= layout.colBar.y && y <= layout.colBar.y + layout.colBar.h &&
+          x >= layout.colBar.x && x <= layout.colBar.x + layout.colBar.w) {
+        const colIdx = Math.min(2, Math.max(0, Math.floor(((x - layout.colBar.x) / layout.colBar.w) * 3)));
+        state.selectedRod = colIdx;
+        Sound.playButton();
+        return;
+      }
+
       const hit = findBeadAt(x, y);
       if (hit && hit.bead >= 0) {
         state.selectedRod = hit.rod;
