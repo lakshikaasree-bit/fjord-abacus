@@ -1692,6 +1692,7 @@
     hoveredBead: null, // { rod, bead }
     tutorialActive: false,
     tutorialPage: 0,
+    titleIntro: 0,
     frictionBlend: save.friction === 'high' ? 1 : 0, // 0 = icy zero-friction, 1 = rough high-friction
     frictionFlash: 0,
     screenFade: 0,
@@ -3273,25 +3274,42 @@
     ctx.fillRect(Math.round(vw / 2 + 13), crestY, lineW, 1);
     drawSnowflakeCrest(vw / 2, crestY, compact ? 4 : 5);
 
-    // Keep base layout anchored so buttons never jitter; only the title text bobs
+    // Smooth ease-out entrance animation for the title display
+    const intro = state.titleIntro;
+    const ease = 1 - Math.pow(1 - intro, 3);
+    const introOffsetY = Math.round((1 - ease) * -10);
+
+    // Keep base layout anchored so buttons never jitter; only the title text gently bobs
     const baseTitleY = startY + headerGap;
-    const titleY = baseTitleY + bob;
-    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 3, 'rgba(5, 18, 36, 0.68)', titleScale, 'center');
-    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 1, '#3da0c9', titleScale, 'center');
+    const titleY = baseTitleY + bob + introOffsetY;
+    const glowPulse = 0.22 + 0.14 * Math.sin(time * 2.4);
+
+    const subY = baseTitleY + titleH + subGap;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.05, ease);
+
+    // Glowing icy-blue halo behind the title lettering
+    ctx.fillStyle = `rgba(92, 214, 255, ${glowPulse.toFixed(3)})`;
+    const titleW = measurePixelText('FJORD ABACUS', titleScale);
+    ctx.fillRect(Math.round(vw / 2 - titleW / 2 - 6), titleY - 3, titleW + 12, titleH + 6);
+    ctx.fillStyle = `rgba(195, 246, 255, ${(glowPulse * 0.65).toFixed(3)})`;
+    ctx.fillRect(Math.round(vw / 2 - titleW / 2 - 3), titleY - 1, titleW + 6, titleH + 2);
+
+    // Multi-layered frozen bevel typography
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 3, 'rgba(4, 14, 30, 0.78)', titleScale, 'center');
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 2, '#1a5a82', titleScale, 'center');
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 1, '#58c0e8', titleScale, 'center');
     drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY, '#f6fdff', titleScale, 'center');
 
-    // Subtitle badge (anchored)
-    const subY = baseTitleY + titleH + subGap;
-    drawPixelText(
-      ctx,
-      'ARCTIC COUNTING PUZZLE',
-      vw / 2,
-      subY,
-      '#bfeefe',
-      1,
-      'center',
-      '#09213a'
-    );
+    // Subtle frosted pill behind subtitle for crisp alignment and readability
+    const subText = 'ARCTIC COUNTING PUZZLE';
+    const subW = measurePixelText(subText, 1) + 14;
+    ctx.fillStyle = 'rgba(10, 32, 56, 0.62)';
+    ctx.fillRect(Math.round(vw / 2 - subW / 2), subY - 2, subW, 11);
+    ctx.fillStyle = 'rgba(128, 218, 248, 0.45)';
+    ctx.fillRect(Math.round(vw / 2 - subW / 2), subY - 2, subW, 1);
+    drawPixelText(ctx, subText, vw / 2, subY, '#d8f6ff', 1, 'center', '#081d33');
+    ctx.restore();
 
     // Frosted main menu card (rock-steady alignment)
     const cx = Math.round((vw - cardW) / 2);
@@ -3693,6 +3711,13 @@
 
     if (state.shakeTime > 0) {
       state.shakeTime = Math.max(0, state.shakeTime - dt);
+    }
+
+    // Smooth entrance animation for the title screen
+    if (state.screen === 'title') {
+      state.titleIntro = Math.min(1, state.titleIntro + dt * 1.15);
+    } else if (state.lastScreen === 'title') {
+      state.titleIntro = 0;
     }
 
     // Smooth frosted fade transition when changing screens
