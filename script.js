@@ -180,6 +180,38 @@
     ' ': ['00000','00000','00000','00000','00000','00000','00000']
   };
 
+  const FONT_3X5 = {
+    '0': ['111','101','101','101','111'],
+    '1': ['010','110','010','010','111'],
+    '2': ['111','001','111','100','111'],
+    '3': ['111','001','111','001','111'],
+    '4': ['101','101','111','001','001'],
+    '5': ['111','100','111','001','111'],
+    '6': ['111','100','111','101','111'],
+    '7': ['111','001','001','010','010'],
+    '8': ['111','101','111','101','111'],
+    '9': ['111','101','111','001','111']
+  };
+
+  function drawMiniDigits(ctx, text, cx, cy, color) {
+    const str = String(text);
+    const totalW = str.length * 4 - 1;
+    let dx = Math.round(cx - totalW / 2);
+    const dy = Math.round(cy - 2.5);
+    ctx.fillStyle = color;
+    for (let i = 0; i < str.length; i++) {
+      const g = FONT_3X5[str[i]];
+      if (!g) { dx += 4; continue; }
+      for (let r = 0; r < 5; r++) {
+        const row = g[r];
+        for (let c = 0; c < 3; c++) {
+          if (row[c] === '1') ctx.fillRect(dx + c, dy + r, 1, 1);
+        }
+      }
+      dx += 4;
+    }
+  }
+
   function measurePixelText(text, scale = 1, tracking = 1) {
     const str = String(text).toUpperCase();
     if (!str.length) return 0;
@@ -1557,6 +1589,13 @@
       new Float32Array(BEADS_PER_ROD),
       new Float32Array(BEADS_PER_ROD)
     ],
+    beadGlow: [
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD),
+      new Float32Array(BEADS_PER_ROD)
+    ],
+    rodPulse: [0, 0, 0],
+    hoveredBead: null, // { rod, bead }
     score: 0,
     solved: 0,
     streak: 0,
@@ -1576,7 +1615,17 @@
     drag: null // { rod, beadIndex, startX, currentOffset, moved }
   };
 
-  function getAbacusValue() {
+  function getPreviewRodCount(rodIdx) {
+    if (state.drag && state.drag.rod === rodIdx && state.drag.moved) {
+      return state.drag.previewCount;
+    }
+    return state.rods[rodIdx];
+  }
+
+  function getAbacusValue(usePreview = false) {
+    if (usePreview) {
+      return getPreviewRodCount(0) * 100 + getPreviewRodCount(1) * 10 + getPreviewRodCount(2);
+    }
     return state.rods[0] * 100 + state.rods[1] * 10 + state.rods[2];
   }
 
@@ -1607,8 +1656,16 @@
     if (clamped === prev) return;
     state.rods[rodIdx] = clamped;
     state.selectedRod = rodIdx;
+    state.rodPulse[rodIdx] = 1;
 
-    // Emit crisp wooden/frost puffs at the boundary bead
+    // Pulse glow across every bead that moved
+    const lo = Math.min(BEADS_PER_ROD - prev, BEADS_PER_ROD - clamped);
+    const hi = Math.max(BEADS_PER_ROD - prev, BEADS_PER_ROD - clamped);
+    for (let b = Math.max(0, lo); b < Math.min(BEADS_PER_ROD, hi); b++) {
+      state.beadGlow[rodIdx][b] = 1;
+    }
+
+    // Emit crisp frost puffs at the boundary bead
     const delta = Math.abs(clamped - prev);
     const ab = layout.abacus;
     const moveBead = clamped > prev
@@ -1616,16 +1673,17 @@
       : BEADS_PER_ROD - prev;
     const bx = Math.round(beadTargetX(rodIdx, Math.max(0, Math.min(BEADS_PER_ROD - 1, moveBead))) + ab.beadW / 2);
     const by = ab.rodY[rodIdx];
-    for (let i = 0; i < 4; i++) {
+    const puffCount = Math.min(8, 3 + delta);
+    for (let i = 0; i < puffCount; i++) {
       state.particles.push({
-        x: bx + (Math.random() * 6 - 3),
-        y: by + (Math.random() * 6 - 3),
-        vx: (clamped > prev ? 1 : -1) * (16 + Math.random() * 24),
-        vy: -14 - Math.random() * 18,
+        x: bx + (Math.random() * 8 - 4),
+        y: by + (Math.random() * 8 - 4),
+        vx: (clamped > prev ? 1 : -1) * (14 + Math.random() * 28),
+        vy: -12 - Math.random() * 22,
         life: 0,
-        maxLife: 0.25 + Math.random() * 0.16,
-        color: i === 0 ? ROD_META[rodIdx].light : PALETTE.iceLight,
-        size: 1
+        maxLife: 0.24 + Math.random() * 0.18,
+        color: i % 2 === 0 ? ROD_META[rodIdx].light : PALETTE.iceLight,
+        size: i === 0 ? 2 : 1
       });
     }
 
@@ -1904,7 +1962,38 @@
     ctx.fillStyle = 'rgba(18, 44, 66, 0.45)';
     ctx.fillRect(fx + 5, fy + fh + 2, fw - 2, 5);
 
-    // Outer carved Nordic oak wooden frame
+    // 0. Sculpted Floating Glacier-Floe Base beneath the Abacus!
+    const floePadX = 10;
+    const floeX = fx - floePadX;
+    const floeW = fw + floePadX * 2;
+    const floeTopY = fy + fh - 10;
+    const floeH = 18;
+    // Soft glacial shadow on water/ice shelf
+    ctx.fillStyle = 'rgba(12, 36, 58, 0.42)';
+    ctx.fillRect(floeX + 4, floeTopY + floeH + 2, floeW - 8, 5);
+    // Translucent cyan glacier wall facets
+    ctx.fillStyle = '#2c6f91';
+    ctx.fillRect(floeX + 6, floeTopY + floeH - 4, floeW - 12, 6);
+    ctx.fillStyle = '#4e9fc0';
+    ctx.fillRect(floeX + 2, floeTopY + 4, floeW - 4, floeH - 6);
+    ctx.fillStyle = '#8ad6ee';
+    ctx.fillRect(floeX, floeTopY + 1, floeW, 5);
+    // Bright crisp snow-white top rim on glacier floe
+    ctx.fillStyle = '#f2fcff';
+    ctx.fillRect(floeX + 2, floeTopY - 1, floeW - 4, 3);
+    ctx.fillStyle = '#c8eef9';
+    ctx.fillRect(floeX + 2, floeTopY + 2, floeW - 4, 1);
+    // Tiny sculpted pixel icicles under floe edges
+    [12, 34, 62, floeW - 64, floeW - 36, floeW - 14].forEach((ix, idx) => {
+      if (ix < 4 || ix > floeW - 6) return;
+      const ilen = 3 + (idx % 3);
+      ctx.fillStyle = '#c6effa';
+      ctx.fillRect(floeX + ix, floeTopY + floeH, 2, ilen);
+      ctx.fillStyle = '#79c6e0';
+      ctx.fillRect(floeX + ix, floeTopY + floeH + ilen - 1, 1, 2);
+    });
+
+    // Outer carved Nordic oak wooden frame with frosty trim
     ctx.fillStyle = PALETTE.woodDark;
     ctx.fillRect(fx, fy, fw, fh);
     ctx.fillStyle = PALETTE.woodMid;
@@ -1913,27 +2002,31 @@
     ctx.fillRect(fx + 2, fy + 2, fw - 4, 2);
     ctx.fillRect(fx + 2, fy + 2, 2, fh - 4);
 
-    // Inner recessed slate-ice backing panel so colored beads pop gorgeously!
+    // Inner recessed glacial-slate backing panel so glowing etched beads pop!
     const inX = fx + 6;
     const inY = fy + 6;
     const inW = fw - 12;
     const inH = fh - 12;
-    ctx.fillStyle = '#0c1a2e';
+    ctx.fillStyle = '#0a192b';
     ctx.fillRect(inX, inY, inW, inH);
-    ctx.fillStyle = '#132842';
+    ctx.fillStyle = '#112740';
     ctx.fillRect(inX + 1, inY + 1, inW - 2, inH - 2);
     // Subtle vertical frost divider lines
-    ctx.fillStyle = '#1e3c5c';
+    ctx.fillStyle = '#244b6e';
     ctx.fillRect(ab.badgeX + ab.badgeW + 2, inY + 2, 1, inH - 4);
     ctx.fillRect(ab.tallyX - 3, inY + 2, 1, inH - 4);
 
+    // Faint glacial sheen ticks along the active (right) zone header
+    ctx.fillStyle = 'rgba(130, 224, 248, 0.16)';
+    ctx.fillRect(ab.trackRight - 2, inY + 2, 1, inH - 4);
+
     // Snowdrifts perched softly on top of the abacus frame
-    ctx.fillStyle = '#eaf7fb';
+    ctx.fillStyle = '#f2fcff';
     ctx.fillRect(fx + 10, fy - 2, 26, 3);
     ctx.fillRect(fx + 14, fy - 3, 16, 1);
     ctx.fillRect(fx + fw - 42, fy - 2, 28, 3);
     ctx.fillRect(fx + fw - 36, fy - 3, 14, 1);
-    ctx.fillStyle = '#b9dde8';
+    ctx.fillStyle = '#b9e2f0';
     ctx.fillRect(fx + 10, fy, 26, 1);
     ctx.fillRect(fx + fw - 42, fy, 28, 1);
 
@@ -1953,19 +2046,22 @@
       ctx.fillRect(cx + 2, cy + 2, 2, 2);
     });
 
-    // Draw the 3 Horizontal Rods (100s, 10s, 1s)
+    // Draw the 3 Horizontal Rails (100s, 10s, 1s)
     const isPlaying = state.screen === 'playing';
-    const isMatching = isPlaying && state.target && getAbacusValue() === state.target.value;
+    const liveTotal = getAbacusValue(true);
+    const isMatching = isPlaying && state.target && liveTotal === state.target.value;
 
     for (let r = 0; r < 3; r++) {
       const meta = ROD_META[r];
       const ry = ab.rodY[r];
       const isSelected = isPlaying && state.selectedRod === r;
+      const previewDigit = getPreviewRodCount(r);
+      const isDraggingThisRod = Boolean(state.drag && state.drag.rod === r);
 
-      // Subtle active zone tint on the right side of each rod
-      if (state.rods[r] > 0) {
-        const rightMostLeft = beadTargetX(r, BEADS_PER_ROD - state.rods[r]);
-        ctx.fillStyle = isMatching ? 'rgba(110, 245, 200, 0.12)' : 'rgba(255, 232, 160, 0.05)';
+      // Subtle active zone tint on the right side of each horizontal rail
+      if (previewDigit > 0) {
+        const rightMostLeft = beadTargetX(r, BEADS_PER_ROD - previewDigit, previewDigit);
+        ctx.fillStyle = isMatching ? 'rgba(110, 245, 200, 0.14)' : 'rgba(150, 224, 248, 0.08)';
         ctx.fillRect(rightMostLeft - 2, ry - Math.round(ab.beadH / 2) - 2, ab.trackRight - rightMostLeft + 3, ab.beadH + 4);
       }
 
@@ -1987,29 +2083,53 @@
       });
       drawPixelText(ctx, meta.label, ab.badgeX + ab.badgeW / 2, ry - 3, meta.text, 1, 'center', '#081220');
 
-      // Gleaming iron/brass horizontal rod
+      // Gleaming horizontal frost-steel rail with bead tick grooves
       ctx.fillStyle = PALETTE.ironDark;
       ctx.fillRect(ab.trackX - 3, ry - 2, ab.trackW + 6, 5);
-      ctx.fillStyle = PALETTE.ironMid;
+      ctx.fillStyle = isDraggingThisRod ? '#6b94ad' : PALETTE.ironMid;
       ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 3);
-      ctx.fillStyle = PALETTE.ironLight;
+      ctx.fillStyle = isDraggingThisRod ? '#d6f5ff' : PALETTE.ironLight;
       ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 1);
 
-      // Draw all 9 carved beads on this rod
+      // Compute which bead group is hovered so player previews exact move
+      const hBead = isPlaying && !state.drag && state.hoveredBead && state.hoveredBead.rod === r
+        ? state.hoveredBead.bead
+        : -1;
+      const activeStart = BEADS_PER_ROD - state.rods[r];
+      const hIsActive = hBead >= 0 && hBead >= activeStart;
+
+      // Draw all 9 carved movable beads with etched numerical value!
       for (let b = 0; b < BEADS_PER_ROD; b++) {
-        const active = b >= BEADS_PER_ROD - state.rods[r];
+        const active = b >= activeStart;
+        const inHoverGroup = hBead >= 0 && (hIsActive ? (b <= hBead && b >= activeStart) : (b >= hBead && b < activeStart));
+        const inDragGroup = isDraggingThisRod && (
+          state.drag.mode === 'activate'
+            ? (b >= state.drag.beadIndex && b < activeStart)
+            : (b <= state.drag.beadIndex && b >= activeStart)
+        );
+        const glowAmt = state.beadGlow[r][b];
+        const liftY = inDragGroup ? -1 : inHoverGroup ? -1 : 0;
         const bx = Math.round(state.beadPos[r][b]);
-        const by = ry - Math.round(ab.beadH / 2);
+        const by = ry - Math.round(ab.beadH / 2) + liftY;
         const bw = ab.beadW;
         const bh = ab.beadH;
 
         // Soft drop shadow on backing panel
-        ctx.fillStyle = 'rgba(4, 10, 20, 0.45)';
-        ctx.fillRect(bx + 1, by + 2, bw, bh);
+        ctx.fillStyle = 'rgba(4, 10, 20, 0.48)';
+        ctx.fillRect(bx + 1, by + 2 - liftY, bw, bh);
 
-        // Glow rim when active or matching target
-        if (active && isMatching) {
-          ctx.fillStyle = 'rgba(130, 255, 215, 0.45)';
+        // Glow rim when active & matching, dragged, hovered, or freshly slid
+        if ((active && isMatching) || inDragGroup || inHoverGroup || glowAmt > 0.15) {
+          const rimAlpha = (active && isMatching)
+            ? 0.48
+            : inDragGroup
+              ? 0.55
+              : inHoverGroup
+                ? 0.34
+                : glowAmt * 0.4;
+          ctx.fillStyle = (active && isMatching)
+            ? `rgba(130, 255, 215, ${rimAlpha.toFixed(2)})`
+            : `rgba(210, 248, 255, ${rimAlpha.toFixed(2)})`;
           ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
         }
 
@@ -2019,20 +2139,19 @@
         ctx.fillRect(bx, by + 1, bw, bh - 2);
 
         // Bead mid body
-        ctx.fillStyle = active ? meta.mid : meta.base;
+        ctx.fillStyle = active || inDragGroup || inHoverGroup ? meta.mid : meta.base;
         ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
 
-        // Darkened rest shading so active vs resting reads at a glance!
-        if (!active) {
-          ctx.fillStyle = 'rgba(10, 20, 38, 0.34)';
+        // Subtle cool shading on resting beads so counted beads shine brightly
+        if (!active && !inDragGroup && !inHoverGroup) {
+          ctx.fillStyle = 'rgba(10, 22, 42, 0.36)';
           ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
         }
 
-        // Top glossy highlight band
-        ctx.fillStyle = active ? meta.light : meta.mid;
+        // Top glossy frost highlight band
+        ctx.fillStyle = active || inDragGroup ? meta.light : meta.mid;
         ctx.fillRect(bx + 2, by + 2, Math.max(2, bw - 4), 2);
-        // Tiny specular glint pixel
-        if (active) {
+        if (active || inDragGroup || inHoverGroup) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(bx + 2, by + 2, 2, 1);
         }
@@ -2041,28 +2160,39 @@
         ctx.fillStyle = meta.dark;
         ctx.fillRect(bx + 2, by + bh - 3, Math.max(2, bw - 4), 2);
 
-        // Decorative Nordic carved center groove on bead
-        const midX = bx + Math.floor(bw / 2);
-        const midY = by + Math.floor(bh / 2);
-        ctx.fillStyle = active ? '#fff6d6' : 'rgba(20, 30, 48, 0.45)';
-        ctx.fillRect(midX - 1, midY - 1, 2, 2);
+        // Numerical value etched right onto each movable bead (100 / 10 / 1)!
+        if (bw >= 13) {
+          const valColor = active || inDragGroup || inHoverGroup
+            ? '#ffffff'
+            : 'rgba(225, 242, 250, 0.56)';
+          // Tiny etched shadow for crisp readability
+          drawMiniDigits(ctx, meta.label, bx + bw / 2, by + bh / 2 + 1, 'rgba(6, 14, 24, 0.45)');
+          drawMiniDigits(ctx, meta.label, bx + bw / 2, by + bh / 2, valColor);
+        } else {
+          // Ultra-narrow fallback dot groove
+          const midX = bx + Math.floor(bw / 2);
+          const midY = by + Math.floor(bh / 2);
+          ctx.fillStyle = active ? '#fff6d6' : 'rgba(20, 30, 48, 0.45)';
+          ctx.fillRect(midX - 1, midY - 1, 2, 2);
+        }
       }
 
-      // Right digit tally plaque (0..9)
-      const digit = state.rods[r];
-      drawPixelPanel(ab.tallyX, ry - 9, ab.tallyW, 18, {
-        bg: digit > 0 ? '#18344f' : '#0d1d30',
-        border: isMatching ? '#6ef7d4' : digit > 0 ? meta.mid : '#2c4863',
-        borderHi: isMatching ? '#d2fff3' : digit > 0 ? meta.light : '#43698c',
+      // Right live digit counter plaque (0..9) with subtle pop pulse on change
+      const pulseLift = Math.round(state.rodPulse[r] * 1.5);
+      const digitActive = previewDigit > 0;
+      drawPixelPanel(ab.tallyX, ry - 9 - pulseLift, ab.tallyW, 18, {
+        bg: digitActive ? (isDraggingThisRod ? '#214d6e' : '#18344f') : '#0d1d30',
+        border: isMatching ? '#6ef7d4' : (digitActive || isDraggingThisRod) ? meta.light : '#2c4863',
+        borderHi: isMatching ? '#d2fff3' : digitActive ? '#ffffff' : '#43698c',
         borderDark: '#0b1826',
         shadow: false
       });
       drawPixelText(
         ctx,
-        String(digit),
+        String(previewDigit),
         ab.tallyX + ab.tallyW / 2,
-        ry - 3,
-        digit > 0 ? (isMatching ? '#c9fff1' : meta.text) : '#51738f',
+        ry - 3 - pulseLift,
+        digitActive ? (isMatching ? '#c9fff1' : meta.text) : '#51738f',
         1,
         'center',
         '#06101c'
@@ -2084,15 +2214,15 @@
         confirmSolve(true);
       }, { accent: isMatching ? 'emerald' : 'brass', active: isMatching, scale: 1 });
 
-      // Central total readout plaque (clickable to toggle hint visibility!)
+      // Central live total readout plaque (updates smoothly while dragging!)
       const sumX = fx + btnW + 6;
       const sumW = fw - btnW - sealW - 12;
-      const sumText = save.showSum ? `SUM ${getAbacusValue()}` : 'SUM ???';
+      const sumText = save.showSum ? `SUM ${liveTotal}` : 'SUM ???';
       registerButton('toggle-sum', sumX, barY, sumW, barH, sumText, () => {
         save.showSum = !save.showSum;
         persistSave();
         Sound.playButton();
-      }, { accent: save.showSum ? (isMatching ? 'emerald' : 'slate') : 'brass', scale: isPortrait ? 1 : 1 });
+      }, { accent: save.showSum ? (isMatching ? 'emerald' : 'slate') : 'brass', scale: 1 });
 
       // Subtle pulse glow around seal button when exact match
       if (isMatching) {
@@ -2691,9 +2821,21 @@
       }
     }
 
-    // Bead spring-damper physics (silky crisp tactile motion!)
-    const stiffness = 310;
-    const damping = 24;
+    // Decay rod counter pulse & bead slide glow smoothly
+    for (let r = 0; r < 3; r++) {
+      if (state.rodPulse[r] > 0) {
+        state.rodPulse[r] = Math.max(0, state.rodPulse[r] - dt * 5.2);
+      }
+      for (let b = 0; b < BEADS_PER_ROD; b++) {
+        if (state.beadGlow[r][b] > 0) {
+          state.beadGlow[r][b] = Math.max(0, state.beadGlow[r][b] - dt * 2.8);
+        }
+      }
+    }
+
+    // Bead spring-damper physics (silky crisp tactile sliding!)
+    const stiffness = 290;
+    const damping = 21;
     for (let r = 0; r < 3; r++) {
       for (let b = 0; b < BEADS_PER_ROD; b++) {
         const restX = beadTargetX(r, b);
@@ -2707,8 +2849,22 @@
             const minX = beadTargetX(r, b, 0);
             const maxX = beadTargetX(r, b, BEADS_PER_ROD);
             tx = Math.max(minX, Math.min(maxX, restX + state.drag.deltaX));
-            state.beadPos[r][b] = tx;
-            state.beadVel[r][b] = 0;
+            // Smooth 1:1 follow with subtle magnetic ease & frost trail
+            const prevX = state.beadPos[r][b];
+            state.beadPos[r][b] += (tx - prevX) * Math.min(1, dt * 36);
+            state.beadVel[r][b] = (state.beadPos[r][b] - prevX) / Math.max(0.008, dt);
+            if (Math.abs(state.beadPos[r][b] - prevX) > 1.2 && Math.random() < 0.35) {
+              state.particles.push({
+                x: state.beadPos[r][b] + layout.abacus.beadW / 2,
+                y: layout.abacus.rodY[r] + (Math.random() * 10 - 5),
+                vx: -state.beadVel[r][b] * 0.12,
+                vy: -8 - Math.random() * 12,
+                life: 0,
+                maxLife: 0.22,
+                color: ROD_META[r].light,
+                size: 1
+              });
+            }
             continue;
           }
         }
@@ -2716,7 +2872,7 @@
         state.beadVel[r][b] += diff * stiffness * dt;
         state.beadVel[r][b] *= Math.exp(-damping * dt);
         state.beadPos[r][b] += state.beadVel[r][b] * dt;
-        if (Math.abs(diff) < 0.2 && Math.abs(state.beadVel[r][b]) < 0.5) {
+        if (Math.abs(diff) < 0.18 && Math.abs(state.beadVel[r][b]) < 0.45) {
           state.beadPos[r][b] = tx;
           state.beadVel[r][b] = 0;
         }
@@ -2824,18 +2980,34 @@
       if (hit && hit.bead >= 0) {
         const isActive = hit.bead >= BEADS_PER_ROD - state.rods[hit.rod];
         state.selectedRod = hit.rod;
+        state.hoveredBead = hit;
         state.drag = {
           rod: hit.rod,
           beadIndex: hit.bead,
           startX: x,
           lastX: x,
+          lastMoveTime: performance.now(),
+          velocityX: 0,
           deltaX: 0,
           mode: isActive ? 'deactivate' : 'activate',
+          previewCount: state.rods[hit.rod],
           moved: false
         };
         canvas.classList.add('is-grabbing');
-      } else if (hit && hit.rod >= 0 && state.screen === 'playing') {
+      } else if (hit && hit.rod >= 0) {
+        // Clicking empty horizontal rail steps the rod cleanly +1 or -1!
         state.selectedRod = hit.rod;
+        const activeStart = BEADS_PER_ROD - state.rods[hit.rod];
+        const gapMid = activeStart === 0
+          ? layout.abacus.trackX
+          : activeStart === BEADS_PER_ROD
+            ? layout.abacus.trackRight
+            : (beadTargetX(hit.rod, activeStart - 1) + layout.abacus.beadW + beadTargetX(hit.rod, activeStart)) / 2;
+        if (x < gapMid) {
+          setRodCount(hit.rod, state.rods[hit.rod] + 1, true);
+        } else {
+          setRodCount(hit.rod, state.rods[hit.rod] - 1, true);
+        }
       }
     }
   }
@@ -2847,16 +3019,31 @@
     parallax.targetPan = ((x / Math.max(1, vw)) - 0.5) * 30;
 
     if (state.drag) {
-      state.drag.deltaX = x - state.drag.startX;
-      if (Math.abs(state.drag.deltaX) > 4) state.drag.moved = true;
-      state.drag.lastX = x;
+      const d = state.drag;
+      const now = performance.now();
+      const dtMs = Math.max(4, now - d.lastMoveTime);
+      d.velocityX = ((x - d.lastX) / dtMs) * 1000;
+      d.deltaX = x - d.startX;
+      d.lastX = x;
+      d.lastMoveTime = now;
+      if (Math.abs(d.deltaX) > 3) d.moved = true;
+
+      // Compute live preview count so right digit counter & SUM update while sliding!
+      const travelSpan = Math.max(18, beadTargetX(d.rod, d.beadIndex, BEADS_PER_ROD) - beadTargetX(d.rod, d.beadIndex, 0));
+      const threshold = Math.min(28, travelSpan * 0.28);
+      if (d.mode === 'activate') {
+        d.previewCount = d.deltaX > threshold ? (BEADS_PER_ROD - d.beadIndex) : state.rods[d.rod];
+      } else {
+        d.previewCount = d.deltaX < -threshold ? (BEADS_PER_ROD - 1 - d.beadIndex) : state.rods[d.rod];
+      }
       return;
     }
 
     const btn = findButtonAt(x, y);
     hoveredButtonId = btn ? btn.id : null;
     const hitBead = state.screen === 'playing' ? findBeadAt(x, y) : null;
-    canvas.classList.toggle('is-pointer', Boolean(btn || (hitBead && hitBead.bead >= 0)));
+    state.hoveredBead = (hitBead && hitBead.bead >= 0) ? hitBead : null;
+    canvas.classList.toggle('is-pointer', Boolean(btn || state.hoveredBead));
   }
 
   function handlePointerUp() {
@@ -2868,10 +3055,12 @@
     state.drag = null;
 
     if (d.moved) {
-      // Respect drag direction!
-      if (d.mode === 'activate' && d.deltaX > 6) {
+      // Snap cleanly using both drag distance AND flick velocity!
+      const travelSpan = Math.max(18, beadTargetX(d.rod, d.beadIndex, BEADS_PER_ROD) - beadTargetX(d.rod, d.beadIndex, 0));
+      const threshold = Math.min(28, travelSpan * 0.26);
+      if (d.mode === 'activate' && (d.deltaX > threshold || d.velocityX > 190)) {
         setRodCount(d.rod, BEADS_PER_ROD - d.beadIndex, true);
-      } else if (d.mode === 'deactivate' && d.deltaX < -6) {
+      } else if (d.mode === 'deactivate' && (d.deltaX < -threshold || d.velocityX < -190)) {
         setRodCount(d.rod, BEADS_PER_ROD - 1 - d.beadIndex, true);
       }
     } else {
