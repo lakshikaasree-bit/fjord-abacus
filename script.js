@@ -177,6 +177,8 @@
     '>': ['01000','00100','00010','00001','00010','00100','01000'],
     '↑': ['00100','01110','10101','00100','00100','00100','00100'],
     '↓': ['00100','00100','00100','00100','10101','01110','00100'],
+    '←': ['00000','00100','01000','11111','01000','00100','00000'],
+    '→': ['00000','00100','00010','11111','00010','00100','00000'],
     ' ': ['00000','00000','00000','00000','00000','00000','00000']
   };
 
@@ -1604,6 +1606,7 @@
     ],
     rodPulse: [0, 0, 0],
     hoveredBead: null, // { rod, bead }
+    inputMode: 'mouse', // 'mouse' | 'keyboard'
     score: 0,
     solved: 0,
     streak: 0,
@@ -2340,6 +2343,10 @@
         : -1;
       const activeStart = BEADS_PER_ROD - state.rods[r];
       const hIsActive = hBead >= 0 && hBead >= activeStart;
+      // Next movable boundary bead highlighted for crisp keyboard navigation
+      const kbFocusBead = (isPlaying && state.inputMode === 'keyboard' && isSelected)
+        ? (activeStart > 0 ? activeStart - 1 : activeStart)
+        : -1;
 
       // Draw all 9 carved movable beads with etched numerical value!
       for (let b = 0; b < BEADS_PER_ROD; b++) {
@@ -2348,6 +2355,7 @@
         const inDragGroup = isDraggingThisRod && (
           b === state.drag.beadIndex || Math.abs(state.beadVel[r][b]) > 6
         );
+        const isKbFocus = b === kbFocusBead;
         const glowAmt = state.beadGlow[r][b];
         const liftY = inDragGroup ? -1 : inHoverGroup ? -1 : 0;
         const bx = Math.round(state.beadPos[r][b]);
@@ -2400,6 +2408,19 @@
         // Bottom carved shadow band
         ctx.fillStyle = meta.dark;
         ctx.fillRect(bx + 2, by + bh - 3, Math.max(2, bw - 4), 2);
+
+        // Crisp icy focus brackets around the keyboard-selected boundary bead
+        if (isKbFocus) {
+          ctx.fillStyle = '#f2fcff';
+          ctx.fillRect(bx - 1, by - 1, 3, 1);
+          ctx.fillRect(bx - 1, by - 1, 1, 3);
+          ctx.fillRect(bx + bw - 2, by - 1, 3, 1);
+          ctx.fillRect(bx + bw, by - 1, 1, 3);
+          ctx.fillRect(bx - 1, by + bh, 3, 1);
+          ctx.fillRect(bx - 1, by + bh - 2, 1, 3);
+          ctx.fillRect(bx + bw - 2, by + bh, 3, 1);
+          ctx.fillRect(bx + bw, by + bh - 2, 1, 3);
+        }
 
         // Numerical value etched right onto each movable bead (100 / 10 / 1)!
         if (bw >= 13) {
@@ -2628,17 +2649,20 @@
       drawPixelText(ctx, 'ZEN', heartsRight, pad + 6, PALETTE.textMint, 1, 'right', '#05101c');
     }
 
-    // Subtle keycap hint line on desktop
-    if (!isPortrait && state.screen === 'playing') {
-      drawPixelText(
-        ctx,
-        'CLICK OR DRAG BEADS · ARROWS · SPACE SEAL · R RESET',
-        vw / 2,
-        vh - 10,
-        'rgba(18, 42, 66, 0.82)',
-        1,
-        'center'
-      );
+    // Simple, high-contrast controls instructions strip anchored cleanly at the bottom
+    if (state.screen === 'playing') {
+      const hintText = isPortrait
+        ? 'TAP OR DRAG BEADS · TAP COL TO SELECT'
+        : vw < 520
+          ? '↑↓ COL · ←→ MOVE · DRAG · SPACE SEAL'
+          : '↑↓/TAB: COL · ←→: MOVE BEAD · DRAG: SLIDE · 1-3: JUMP · SPACE: SEAL · R: RESET';
+      const hintW = measurePixelText(hintText, 1) + 10;
+      const hintY = vh - 12;
+      ctx.fillStyle = 'rgba(10, 28, 48, 0.72)';
+      ctx.fillRect(Math.round(vw / 2 - hintW / 2), hintY - 2, hintW, 11);
+      ctx.fillStyle = 'rgba(123, 210, 238, 0.45)';
+      ctx.fillRect(Math.round(vw / 2 - hintW / 2), hintY - 2, hintW, 1);
+      drawPixelText(ctx, hintText, vw / 2, hintY, '#e4f7fc', 1, 'center', '#061220');
     }
   }
 
@@ -2939,14 +2963,14 @@
       drawPixelText(ctx, `= ${it.label}`, ix + 16, legY + 1, '#eafaff', 1, 'left');
     });
 
-    // Clear crisp rules
+    // Clear crisp keyboard & mouse controls guide
     const lines = [
-      'CLICK OR DRAG BEADS RIGHT',
-      'TO ADD TO YOUR COUNT.',
-      'MATCH THE FLOATING RUNE',
-      'NUMBER BEFORE IT DRIFTS.',
-      'AUTO-SEALS OR PRESS SPACE.',
-      'KEYS: ARROWS · R RESET',
+      'CLICK OR DRAG BEADS RIGHT/LEFT',
+      'UP/DOWN OR TAB: SWITCH COLUMN',
+      'LEFT/RIGHT: MOVE BEAD (+1 / -1)',
+      '1-3: JUMP COLUMN · HOME/END: 0/9',
+      'GREEN = BALANCED · RED = ADJUST',
+      'SPACE: SEAL · R: RESET',
       'HIDE SUM = 1.5X BONUS!',
       'M: SOUND · P: PAUSE'
     ];
@@ -3228,6 +3252,7 @@
     state.pointer.x = x;
     state.pointer.y = y;
     state.pointer.down = true;
+    state.inputMode = 'mouse';
 
     const btn = findButtonAt(x, y);
     if (btn) {
@@ -3336,7 +3361,7 @@
   }
 
   function handleKeyDown(e) {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Space', ' '].includes(e.key)) {
       e.preventDefault();
     }
 
@@ -3397,39 +3422,66 @@
 
     if (state.screen !== 'playing') return;
 
+    state.inputMode = 'keyboard';
+    state.hoveredBead = null;
+
     switch (e.key) {
       case 'ArrowUp':
       case 'w':
       case 'W':
         state.selectedRod = (state.selectedRod + 2) % 3;
+        state.rodPulse[state.selectedRod] = 0.65;
         Sound.playButton();
         break;
       case 'ArrowDown':
       case 's':
       case 'S':
         state.selectedRod = (state.selectedRod + 1) % 3;
+        state.rodPulse[state.selectedRod] = 0.65;
+        Sound.playButton();
+        break;
+      case 'Tab':
+        state.selectedRod = (state.selectedRod + (e.shiftKey ? 2 : 1)) % 3;
+        state.rodPulse[state.selectedRod] = 0.65;
         Sound.playButton();
         break;
       case 'ArrowRight':
       case 'd':
       case 'D':
-        setRodCount(state.selectedRod, state.rods[state.selectedRod] + 1, true);
+        if (e.shiftKey) {
+          setRodCount(state.selectedRod, BEADS_PER_ROD, true);
+        } else {
+          setRodCount(state.selectedRod, state.rods[state.selectedRod] + 1, true);
+        }
         break;
       case 'ArrowLeft':
       case 'a':
       case 'A':
-        setRodCount(state.selectedRod, state.rods[state.selectedRod] - 1, true);
+        if (e.shiftKey) {
+          setRodCount(state.selectedRod, 0, true);
+        } else {
+          setRodCount(state.selectedRod, state.rods[state.selectedRod] - 1, true);
+        }
+        break;
+      case 'Home':
+        setRodCount(state.selectedRod, 0, true);
+        break;
+      case 'End':
+        setRodCount(state.selectedRod, BEADS_PER_ROD, true);
         break;
       case '1':
         state.selectedRod = 0;
+        state.rodPulse[0] = 0.65;
         Sound.playButton();
         break;
       case '2':
         state.selectedRod = 1;
+        state.rodPulse[1] = 0.65;
         Sound.playButton();
         break;
       case '3':
         state.selectedRod = 2;
+        state.rodPulse[2] = 0.65;
         Sound.playButton();
         break;
       case 'r':
