@@ -275,7 +275,7 @@
   };
   const LEVELS = [
     { id: 1, name: 'TUTORIAL', range: '1 - 15', desc: 'STEP-BY-STEP GUIDE', startWave: 1, durationMult: 2.4, timeLimit: 180, isTutorial: true },
-    { id: 2, name: 'BAY', range: '10 - 99', desc: 'COUNT & ADD', startWave: 2, durationMult: 1.05, timeLimit: 150 },
+    { id: 2, name: 'DUAL LANES', range: '20 - 99', desc: 'BALANCE BOTH LANES', startWave: 2, durationMult: 1.05, timeLimit: 180, dualLanes: true, goalPairs: 3 },
     { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96, timeLimit: 120 },
     { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88, timeLimit: 90 }
   ];
@@ -1679,8 +1679,12 @@
     maxStreak: 0,
     lives: 3,
     timeLeft: 180,
+    completionTime: 0,
     gameOverReason: 'FJORD RESTS',
     wave: 1,
+    activeLane: 0,
+    laneRods: [[0, 0, 0], [0, 0, 0]],
+    laneTargets: [null, null],
     target: null, // { expr, value, progress, speed, matchTimer, hintText, hintTimer }
     particles: [],
     popups: [],
@@ -1911,11 +1915,60 @@
   /* ------------------------------------------------------------------------
      9. TARGET GENERATOR & SCORING
      ------------------------------------------------------------------------ */
+  function makeComplexTwoDigitPair() {
+    const pick = Math.random();
+    if (pick < 0.45) {
+      const a = randInt(16, 58);
+      const b = randInt(12, 39);
+      return { expr: `${a} + ${b}`, value: a + b };
+    } else if (pick < 0.85) {
+      const a = randInt(48, 98);
+      const b = randInt(14, Math.min(44, a - 12));
+      return { expr: `${a} - ${b}`, value: a - b };
+    }
+    const a = randInt(3, 9);
+    const b = randInt(4, 9);
+    return { expr: `${a} × ${b}`, value: a * b };
+  }
+
+  function isLaneBalanced(laneIdx) {
+    const tgt = state.laneTargets[laneIdx];
+    const rods = laneIdx === state.activeLane ? state.rods : state.laneRods[laneIdx];
+    if (!tgt || !rods) return false;
+    return (rods[0] * 100 + rods[1] * 10 + rods[2]) === tgt.value;
+  }
+
+  function switchLane(idx) {
+    if (state.level !== 2 || idx === state.activeLane) return;
+    // Save current lane's beads, swap to target lane, and snap smoothly
+    state.laneRods[state.activeLane] = [...state.rods];
+    state.activeLane = idx;
+    state.rods = [...state.laneRods[idx]];
+    state.target = state.laneTargets[idx];
+    Sound.playButton();
+  }
+
   function generateTarget() {
     const solved = state.solved;
     const lvl = getLevelConfig(state.level);
     const wave = lvl.startWave + Math.floor(solved / 4);
     state.wave = wave;
+
+    // Level 2 Dual-Lane Puzzle: two separate abacus lanes with complex two-digit sums
+    if (lvl.dualLanes) {
+      const p0 = makeComplexTwoDigitPair();
+      const p1 = makeComplexTwoDigitPair();
+      state.laneRods = [[0, 0, 0], [0, 0, 0]];
+      state.laneTargets = [
+        { expr: p0.expr, value: p0.value, progress: 0, duration: 999, matchTimer: 0, spawnPop: 1, shake: 0 },
+        { expr: p1.expr, value: p1.value, progress: 0, duration: 999, matchTimer: 0, spawnPop: 1, shake: 0 }
+      ];
+      state.activeLane = 0;
+      state.rods = [0, 0, 0];
+      state.target = state.laneTargets[0];
+      snapBeadsImmediate();
+      return;
+    }
 
     let value = 1;
     let expr = '1';
@@ -2092,6 +2145,60 @@
     const val = getAbacusValue();
     const pos = getLanternPosition();
 
+    // Level 2 Dual-Lane completion check: BOTH lanes must be balanced!
+    if (state.level === 2 && getLevelConfig(2).dualLanes) {
+      state.laneRods[state.activeLane] = [...state.rods];
+      const bothOk = isLaneBalanced(0) && isLaneBalanced(1);
+      if (!bothOk) {
+        if (isManual) {
+          const other = state.activeLane === 0 ? 1 : 0;
+          if (isLaneBalanced(state.activeLane) && !isLaneBalanced(other)) {
+            switchLane(other);
+            state.popups.push({
+              x: vw / 2,
+              y: layout.abacus.y - 16,
+              text: `LANE ${other === 0 ? 'A' : 'B'} NEEDS BALANCE`,
+              color: '#ffd98a',
+              life: 0,
+              maxLife: 1.0
+            });
+          } else {
+            Sound.playError();
+            state.target.shake = 0.25;
+            state.popups.push({
+              x: pos.x,
+              y: pos.y - 14,
+              text: 'BALANCE BOTH LANES',
+              color: PALETTE.textCoral,
+              life: 0,
+              maxLife: 0.9
+            });
+          }
+        }
+        return;
+      }
+      // Both lanes balanced!
+      state.solved += 1;
+      state.streak += 1;
+      if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+      const gained = 250 + Math.round(state.timeLeft * 2);
+      state.score += gained;
+      if (state.score > save.bestScore) { save.bestScore = state.score; persistSave(); }
+      Sound.playSolve(state.streak);
+      spawnSolveBurst(vw / 2, vh * 0.42, 34);
+      state.auroraBoost = Math.min(1, state.auroraBoost + 0.5);
+      state.popups.push({ x: vw / 2, y: layout.abacus.y - 18, text: `BOTH LANES +${gained}`, color: PALETTE.textGold, life: 0, maxLife: 1.2 });
+      if (state.solved >= (getLevelConfig(2).goalPairs || 3)) {
+        const limit = getLevelConfig(2).timeLimit || 180;
+        state.completionTime = Math.max(0, limit - state.timeLeft);
+        state.target = null;
+        state.screen = 'levelcomplete';
+        return;
+      }
+      generateTarget();
+      return;
+    }
+
     if (val === state.target.value) {
       state.solved += 1;
       state.streak += 1;
@@ -2138,6 +2245,16 @@
         });
       }
 
+      if (state.level === 1 && state.solved >= TUTORIAL_STEPS.length) {
+        const limit = getLevelConfig(1).timeLimit || 180;
+        state.completionTime = Math.max(0, limit - state.timeLeft);
+        state.target = null;
+        state.screen = 'levelcomplete';
+        state.auroraBoost = 1;
+        spawnSolveBurst(vw / 2, vh * 0.42, 42);
+        return;
+      }
+
       generateTarget();
       // Gently keep the abacus ready for smooth continuous arithmetic (or reset? Keeping beads makes chaining numbers feel awesome!)
     } else if (isManual) {
@@ -2177,6 +2294,16 @@
       state.screen = 'gameover';
       state.target = null;
     } else {
+      if (state.level === 1 && state.solved >= TUTORIAL_STEPS.length) {
+        const limit = getLevelConfig(1).timeLimit || 180;
+        state.completionTime = Math.max(0, limit - state.timeLeft);
+        state.target = null;
+        state.screen = 'levelcomplete';
+        state.auroraBoost = 1;
+        spawnSolveBurst(vw / 2, vh * 0.42, 42);
+        return;
+      }
+
       generateTarget();
     }
   }
@@ -2882,6 +3009,28 @@
       }
     } else {
       drawPixelText(ctx, 'ZEN', heartsRight, pad + 6, PALETTE.textMint, 1, 'right', '#05101c');
+    }
+
+    // Level 2 Dual-Lane Switcher Bar (Lane A & Lane B with live green/red status)
+    if (state.screen === 'playing' && state.level === 2 && state.laneTargets[0] && state.laneTargets[1]) {
+      const lBarY = layout.colBar.y - 20;
+      const lGap = 6;
+      const lW = Math.floor((layout.colBar.w - lGap) / 2);
+      [0, 1].forEach((laneIdx) => {
+        const lx = layout.colBar.x + laneIdx * (lW + lGap);
+        const bal = isLaneBalanced(laneIdx);
+        const isAct = state.activeLane === laneIdx;
+        const tgt = state.laneTargets[laneIdx];
+        const tag = laneIdx === 0 ? 'A' : 'B';
+        const lbl = isPortrait ? `${tag}: ${tgt.expr}` : `LANE ${tag}: ${tgt.expr} ${bal ? 'OK' : ''}`;
+        registerButton(`lane-${laneIdx}`, lx, lBarY, lW, 17, lbl, () => {
+          switchLane(laneIdx);
+        }, {
+          accent: bal ? 'emerald' : (isAct ? 'icePrimary' : 'coral'),
+          active: isAct,
+          scale: 1
+        });
+      });
     }
 
     // Simple, high-contrast controls instructions strip anchored cleanly at the bottom
@@ -3777,6 +3926,16 @@
       return;
     }
 
+    if (state.screen === 'levelcomplete') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const nextLvl = Math.min(LEVELS.length, state.level + 1);
+        startGame(state.mode, nextLvl);
+      } else if (e.key === 'r' || e.key === 'R') {
+        startGame(state.mode, state.level);
+      }
+      return;
+    }
+
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       state.screen = state.screen === 'paused' ? 'playing' : 'paused';
       Sound.playButton();
@@ -3866,6 +4025,14 @@
       case 'F':
         toggleFrictionMode();
         break;
+      case 'q':
+      case 'Q':
+        switchLane(0);
+        break;
+      case 'e':
+      case 'E':
+        switchLane(1);
+        break;
     }
   }
 
@@ -3933,6 +4100,26 @@
             state.screen = 'title';
             Sound.playButton();
           }
+        }
+      );
+    } else if (state.screen === 'levelcomplete') {
+      renderModal(
+        'LEVEL COMPLETE!',
+        [
+          ['LEVEL', `${state.level} - ${getLevelConfig(state.level).name}`],
+          ['TIME', formatClock(state.completionTime)],
+          ['SCORE', String(state.score)],
+          ['BEST', String(save.bestScore)]
+        ],
+        {
+          id: 'next-level',
+          label: 'NEXT LEVEL',
+          onClick: () => startGame(state.mode, Math.min(LEVELS.length, state.level + 1))
+        },
+        {
+          id: 'play-again',
+          label: 'PLAY AGAIN',
+          onClick: () => startGame(state.mode, state.level)
         }
       );
     } else if (state.screen === 'gameover') {
