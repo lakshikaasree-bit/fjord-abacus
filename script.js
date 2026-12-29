@@ -2963,20 +2963,33 @@
     const pad = isPortrait ? 6 : 10;
     const h = 20;
 
-    // Score pill (left)
-    const scoreStr = `SCORE ${state.score}`;
-    const scoreW = Math.max(66, measurePixelText(scoreStr, 1) + 12);
-    drawPixelPanel(pad, pad, scoreW, h, {
+    // Current Level badge (top-left)
+    const lvlStr = isPortrait ? `L${state.level}` : `LVL ${state.level}`;
+    const lvlW = measurePixelText(lvlStr, 1) + 10;
+    drawPixelPanel(pad, pad, lvlW, h, {
+      bg: 'rgba(14, 42, 68, 0.92)',
+      border: '#7bd2ee',
+      borderHi: '#e8fbff',
+      borderDark: '#0e2840',
+      shadow: true
+    });
+    drawPixelText(ctx, lvlStr, pad + 5, pad + 6, '#e8fbff', 1, 'left', '#050c16');
+
+    // Score pill (next to level badge)
+    const scoreX = pad + lvlW + 4;
+    const scoreStr = isPortrait ? `${state.score}` : `SCORE ${state.score}`;
+    const scoreW = Math.max(isPortrait ? 34 : 62, measurePixelText(scoreStr, 1) + 12);
+    drawPixelPanel(scoreX, pad, scoreW, h, {
       bg: 'rgba(12, 25, 44, 0.88)',
       border: PALETTE.brassMid,
       borderHi: PALETTE.brassLight,
       borderDark: PALETTE.brassDark,
       shadow: true
     });
-    drawPixelText(ctx, scoreStr, pad + 6, pad + 6, PALETTE.textGold, 1, 'left', '#050c16');
+    drawPixelText(ctx, scoreStr, scoreX + 6, pad + 6, PALETTE.textGold, 1, 'left', '#050c16');
 
     // Streak badge next to score
-    let nextLeftX = pad + scoreW + 4;
+    let nextLeftX = scoreX + scoreW + 4;
     if (state.streak >= 2) {
       const stStr = `${state.streak}X`;
       const stW = measurePixelText(stStr, 1) + 10;
