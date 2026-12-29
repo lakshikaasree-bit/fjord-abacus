@@ -1685,6 +1685,10 @@
     activeLane: 0,
     laneRods: [[0, 0, 0], [0, 0, 0]],
     laneTargets: [null, null],
+    icebergs: [
+      { rod: 0, phase: 0.0, w: 22, speed: 0.55 },
+      { rod: 1, phase: 2.3, w: 22, speed: 0.45 }
+    ],
     target: null, // { expr, value, progress, speed, matchTimer, hintText, hintTimer }
     particles: [],
     popups: [],
@@ -1703,6 +1707,47 @@
     const min = ab.trackX + beadIdx * ab.beadStride;
     const max = ab.trackRight - ab.beadW - (BEADS_PER_ROD - 1 - beadIdx) * ab.beadStride;
     return { min, max, mid: (min + max) * 0.5 };
+  }
+
+  function getActiveIcebergOnRod(rodIdx, timeSec = performance.now() / 1000) {
+    if (state.screen !== 'playing' || state.level !== 2) return null;
+    const ab = layout.abacus;
+    if (!ab || !ab.trackW) return null;
+    const berg = state.icebergs.find((ig) => ig.rod === rodIdx);
+    if (!berg) return null;
+    const cyc = Math.sin(timeSec * berg.speed + berg.phase);
+    // Periodically opens a wide safe window so puzzles are NEVER impossible!
+    const blocking = cyc > 0.15;
+    const xFrac = 0.28 + 0.44 * ((Math.sin(timeSec * (berg.speed * 0.65) + berg.phase) + 1) * 0.5);
+    const x = ab.trackX + ab.trackW * xFrac - berg.w * 0.5;
+    return { x, w: berg.w, blocking, alpha: blocking ? 0.92 : 0.28 };
+  }
+
+  function renderLevel2Icebergs(rodIdx, ry, beadH, timeSec) {
+    const ig = getActiveIcebergOnRod(rodIdx, timeSec);
+    if (!ig) return;
+    const bx = Math.round(ig.x);
+    const by = Math.round(ry - beadH * 0.5 - 3);
+    const bh = beadH + 6;
+    ctx.save();
+    ctx.globalAlpha = ig.alpha;
+    if (ig.blocking) {
+      // Solid glacial iceberg obstacle
+      ctx.fillStyle = '#1b4f6e';
+      ctx.fillRect(bx, by + 2, ig.w, bh - 2);
+      ctx.fillStyle = '#6fd3f0';
+      ctx.fillRect(bx + 1, by + 1, ig.w - 2, bh - 4);
+      ctx.fillStyle = '#eefbff';
+      ctx.fillRect(bx + 3, by, ig.w - 6, 3);
+      ctx.fillStyle = '#0d2c42';
+      ctx.fillRect(bx + Math.floor(ig.w / 2) - 1, by + 5, 2, bh - 9);
+    } else {
+      // Safe open-route ghost outline
+      ctx.strokeStyle = '#9ceeff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, ig.w - 1, bh - 1);
+    }
+    ctx.restore();
   }
 
   function resolveBeadCollisions(rodIdx, anchorIdx = -1, emitFx = false) {
@@ -2586,6 +2631,9 @@
       ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 3);
       ctx.fillStyle = isDraggingThisRod ? '#d6f5ff' : PALETTE.ironLight;
       ctx.fillRect(ab.trackX - 3, ry - 1, ab.trackW + 6, 1);
+
+      // Level 2 moving iceberg obstacle (simple safe/blocked collision visual)
+      renderLevel2Icebergs(r, ry, ab.beadH, time);
 
       // Subtle center snap-threshold notch on the rail (where bead flips active/resting)
       const snapMidX = Math.round((ab.trackX + ab.trackRight) / 2);
@@ -3634,6 +3682,24 @@
 
         // Push neighboring beads cleanly left & right with exact collision detection
         resolveBeadCollisions(r, anchor, true);
+
+        // Simple moving iceberg collision check in Level 2 (never blocks permanently!)
+        const ig = getActiveIcebergOnRod(r);
+        if (ig && ig.blocking) {
+          const beadX = state.beadPos[r][anchor];
+          const beadR = beadX + layout.abacus.beadW;
+          const igR = ig.x + ig.w;
+          if (beadR > ig.x && beadX < igR) {
+            // Gently nudge bead back to the nearest safe side of the iceberg
+            if (Math.abs(beadR - ig.x) < Math.abs(igR - beadX)) {
+              state.beadPos[r][anchor] = ig.x - layout.abacus.beadW - 1;
+            } else {
+              state.beadPos[r][anchor] = igR + 1;
+            }
+            state.beadVel[r][anchor] = 0;
+            resolveBeadCollisions(r, anchor, false);
+          }
+        }
 
         // Update displayed rod count & play clack immediately whenever a bead crosses midpoint!
         const liveCount = countActiveBeadsFromPositions(r);
