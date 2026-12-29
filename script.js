@@ -274,10 +274,10 @@
     friction: 'smooth' // 'high' | 'smooth'
   };
   const LEVELS = [
-    { id: 1, name: 'TUTORIAL', range: '1 - 15', desc: 'STEP-BY-STEP GUIDE', startWave: 1, durationMult: 2.4, isTutorial: true },
-    { id: 2, name: 'BAY', range: '10 - 99', desc: 'COUNT & ADD', startWave: 2, durationMult: 1.05 },
-    { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96 },
-    { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88 }
+    { id: 1, name: 'TUTORIAL', range: '1 - 15', desc: 'STEP-BY-STEP GUIDE', startWave: 1, durationMult: 2.4, timeLimit: 180, isTutorial: true },
+    { id: 2, name: 'BAY', range: '10 - 99', desc: 'COUNT & ADD', startWave: 2, durationMult: 1.05, timeLimit: 150 },
+    { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96, timeLimit: 120 },
+    { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88, timeLimit: 90 }
   ];
   const TUTORIAL_CARDS = [
     {
@@ -1678,6 +1678,8 @@
     streak: 0,
     maxStreak: 0,
     lives: 3,
+    timeLeft: 180,
+    gameOverReason: 'FJORD RESTS',
     wave: 1,
     target: null, // { expr, value, progress, speed, matchTimer, hintText, hintTimer }
     particles: [],
@@ -2039,6 +2041,8 @@
     state.streak = 0;
     state.maxStreak = 0;
     state.lives = 3;
+    state.timeLeft = getLevelConfig(levelId).timeLimit || 120;
+    state.gameOverReason = 'FJORD RESTS';
     state.wave = getLevelConfig(levelId).startWave;
     state.rods = [0, 0, 0];
     state.selectedRod = 2;
@@ -2773,6 +2777,13 @@
     });
   }
 
+  function formatClock(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  }
+
   function renderHUD() {
     const pad = isPortrait ? 6 : 10;
     const h = 20;
@@ -2814,6 +2825,36 @@
     registerButton('friction-toggle', nextLeftX, pad, fricW, h, fricLabel, () => {
       toggleFrictionMode();
     }, { accent: isHighFric ? 'brass' : 'ice', scale: 1 });
+
+    // Countdown Timer pill (center top) — pauses automatically when paused or in tutorial!
+    if (state.mode === 'voyage') {
+      const clockStr = formatClock(state.timeLeft);
+      const clockW = measurePixelText(clockStr, 1) + 14;
+      const clockX = Math.round(vw / 2 - clockW / 2);
+      const lowTime = state.timeLeft <= 10;
+      const warnTime = state.timeLeft <= 30;
+      drawPixelPanel(clockX, pad, clockW, h, {
+        bg: lowTime
+          ? 'rgba(84, 24, 34, 0.94)'
+          : warnTime
+            ? 'rgba(72, 48, 22, 0.92)'
+            : 'rgba(12, 30, 50, 0.9)',
+        border: lowTime ? '#ff7d85' : warnTime ? '#ffd26e' : '#78d4f0',
+        borderHi: lowTime ? '#ffc8cc' : warnTime ? '#fff0b3' : '#e8fbff',
+        borderDark: lowTime ? '#3b1016' : '#0b2238',
+        shadow: true
+      });
+      drawPixelText(
+        ctx,
+        clockStr,
+        vw / 2,
+        pad + 6,
+        lowTime ? '#ffd4d8' : warnTime ? '#ffe89a' : '#f2fcff',
+        1,
+        'center',
+        '#050c16'
+      );
+    }
 
     // Right side buttons: Mute & Pause
     const iconBtnW = 24;
@@ -3463,6 +3504,16 @@
     }
 
     if (state.screen === 'playing' && state.target && !state.tutorialActive) {
+      if (state.mode === 'voyage') {
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        if (state.timeLeft <= 0) {
+          Sound.playMiss();
+          state.gameOverReason = "TIME'S UP!";
+          state.screen = 'gameover';
+          state.target = null;
+          return;
+        }
+      }
       if (state.target.shake > 0) state.target.shake = Math.max(0, state.target.shake - dt);
       if (state.feedbackTimer > 0) state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
 
@@ -3886,7 +3937,7 @@
       );
     } else if (state.screen === 'gameover') {
       renderModal(
-        'FJORD RESTS',
+        state.gameOverReason || 'FJORD RESTS',
         [
           ['SCORE', String(state.score)],
           ['BEST', String(save.bestScore)],
