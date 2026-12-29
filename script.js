@@ -3011,9 +3011,11 @@
       drawPixelText(ctx, 'ZEN', heartsRight, pad + 6, PALETTE.textMint, 1, 'right', '#05101c');
     }
 
-    // Level 2 Dual-Lane Switcher Bar (Lane A & Lane B with live green/red status)
+    // Level 2 Dual-Lane Switcher Bar with INDEPENDENT progress indicators (0..3 cols)
     if (state.screen === 'playing' && state.level === 2 && state.laneTargets[0] && state.laneTargets[1]) {
-      const lBarY = layout.colBar.y - 20;
+      // Keep active lane rods synced live for accurate separate progress bars
+      state.laneRods[state.activeLane] = [...state.rods];
+      const lBarY = layout.colBar.y - 22;
       const lGap = 6;
       const lW = Math.floor((layout.colBar.w - lGap) / 2);
       [0, 1].forEach((laneIdx) => {
@@ -3021,15 +3023,29 @@
         const bal = isLaneBalanced(laneIdx);
         const isAct = state.activeLane === laneIdx;
         const tgt = state.laneTargets[laneIdx];
+        const rods = state.laneRods[laneIdx];
+        let matchedCols = 0;
+        for (let r = 0; r < 3; r++) {
+          const td = Math.floor(tgt.value / ROD_META[r].place) % 10;
+          if (rods[r] === td) matchedCols++;
+        }
         const tag = laneIdx === 0 ? 'A' : 'B';
-        const lbl = isPortrait ? `${tag}: ${tgt.expr}` : `LANE ${tag}: ${tgt.expr} ${bal ? 'OK' : ''}`;
-        registerButton(`lane-${laneIdx}`, lx, lBarY, lW, 17, lbl, () => {
+        const lbl = isPortrait
+          ? `${tag}:${tgt.expr} ${matchedCols}/3`
+          : `LANE ${tag}: ${tgt.expr} (${matchedCols}/3)`;
+        registerButton(`lane-${laneIdx}`, lx, lBarY, lW, 18, lbl, () => {
           switchLane(laneIdx);
         }, {
           accent: bal ? 'emerald' : (isAct ? 'icePrimary' : 'coral'),
           active: isAct,
           scale: 1
         });
+        // Independent progress bar right beneath each lane button
+        const pct = matchedCols / 3;
+        ctx.fillStyle = '#091626';
+        ctx.fillRect(lx, lBarY + 18, lW, 3);
+        ctx.fillStyle = bal ? '#5cf2b4' : (matchedCols >= 2 ? '#ffd26e' : '#ff7b85');
+        ctx.fillRect(lx, lBarY + 18, Math.round(lW * pct), 3);
       });
     }
 
