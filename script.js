@@ -2164,13 +2164,23 @@
     state.maxStreak = 0;
     state.lives = 3;
     state.timeLeft = getLevelConfig(levelId).timeLimit || 120;
+    state.completionTime = 0;
     state.gameOverReason = 'FJORD RESTS';
     state.wave = getLevelConfig(levelId).startWave;
+    state.activeLane = 0;
+    state.laneRods = [[0, 0, 0], [0, 0, 0]];
+    state.laneTargets = [null, null];
     state.rods = [0, 0, 0];
     state.selectedRod = 2;
+    state.drag = null;
+    state.hoveredBead = null;
+    state.rodPulse = [0, 0, 0];
+    for (let r = 0; r < 3; r++) state.beadGlow[r].fill(0);
     state.particles = [];
     state.popups = [];
     state.auroraBoost = 0.25;
+    state.shakeTime = 0;
+    state.frictionFlash = 0;
     state.lastFeedback = '';
     state.feedbackTimer = 0;
     snapBeadsImmediate();
@@ -4208,49 +4218,73 @@
       }
     } else if (state.screen === 'paused') {
       renderHUD();
-      renderModal(
-        'PAUSED',
-        [
-          ['SCORE', String(state.score)],
-          ['SOLVED', String(state.solved)],
-          ['LEVEL', getLevelConfig(state.level).name]
-        ],
-        {
-          id: 'resume',
-          label: 'RESUME',
-          onClick: () => {
-            state.screen = 'playing';
-            Sound.playButton();
-          }
-        },
-        {
-          id: 'title',
-          label: 'MENU',
-          onClick: () => {
-            state.screen = 'title';
-            Sound.playButton();
-          }
-        }
-      );
+      const cardW = Math.min(vw - 20, 256);
+      const cardH = 132;
+      const cx = Math.round((vw - cardW) / 2);
+      const cy = Math.round((vh - cardH) / 2);
+      ctx.fillStyle = 'rgba(6, 18, 36, 0.62)';
+      ctx.fillRect(0, 0, vw, vh);
+      drawIcyPanel(cx, cy, cardW, cardH, 'rgba(11, 32, 56, 0.94)');
+      drawSnowCaps(cx, cy, cardW);
+      drawPixelText(ctx, 'PAUSED', vw / 2, cy + 12, '#f6fdff', 2, 'center', '#1c5373');
+      [
+        ['LEVEL', `${state.level} - ${getLevelConfig(state.level).name}`],
+        ['TIME', formatClock(state.timeLeft)],
+        ['SCORE', String(state.score)]
+      ].forEach(([label, val], idx) => {
+        const ry = cy + 38 + idx * 15;
+        drawPixelText(ctx, label, cx + 18, ry, '#9ed8eb', 1, 'left');
+        drawPixelText(ctx, val, cx + cardW - 18, ry, '#f4fcff', 1, 'right');
+      });
+      const btnY = cy + cardH - 30;
+      const bGap = 6;
+      const bw = Math.floor((cardW - 28 - bGap * 2) / 3);
+      registerButton('resume', cx + 14, btnY, bw, 20, 'RESUME', () => {
+        state.screen = 'playing';
+        Sound.playButton();
+      }, { accent: 'icePrimary', scale: 1 });
+      registerButton('restart', cx + 14 + bw + bGap, btnY, bw, 20, 'RESTART', () => {
+        startGame(state.mode, state.level);
+      }, { accent: 'brass', scale: 1 });
+      registerButton('title', cx + 14 + (bw + bGap) * 2, btnY, bw, 20, 'MENU', () => {
+        state.screen = 'title';
+        Sound.playButton();
+      }, { accent: 'ice', scale: 1 });
     } else if (state.screen === 'levelcomplete') {
+      const isVictory = state.level === 2;
       renderModal(
-        'LEVEL COMPLETE!',
+        isVictory ? 'VICTORY!' : 'LEVEL COMPLETE!',
         [
           ['LEVEL', `${state.level} - ${getLevelConfig(state.level).name}`],
           ['TIME', formatClock(state.completionTime)],
           ['SCORE', String(state.score)],
           ['BEST', String(save.bestScore)]
         ],
-        {
-          id: 'next-level',
-          label: 'NEXT LEVEL',
-          onClick: () => startGame(state.mode, Math.min(LEVELS.length, state.level + 1))
-        },
-        {
-          id: 'play-again',
-          label: 'PLAY AGAIN',
-          onClick: () => startGame(state.mode, state.level)
-        }
+        isVictory
+          ? {
+              id: 'play-again',
+              label: 'PLAY AGAIN',
+              onClick: () => startGame(state.mode, 1)
+            }
+          : {
+              id: 'next-level',
+              label: 'NEXT LEVEL',
+              onClick: () => startGame(state.mode, Math.min(LEVELS.length, state.level + 1))
+            },
+        isVictory
+          ? {
+              id: 'title',
+              label: 'MAIN MENU',
+              onClick: () => {
+                state.screen = 'title';
+                Sound.playButton();
+              }
+            }
+          : {
+              id: 'play-again',
+              label: 'PLAY AGAIN',
+              onClick: () => startGame(state.mode, state.level)
+            }
       );
     } else if (state.screen === 'gameover') {
       renderModal(
