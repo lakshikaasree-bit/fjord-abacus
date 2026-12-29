@@ -230,7 +230,23 @@
   /* ------------------------------------------------------------------------
      3. PERSISTENCE (localStorage)
      ------------------------------------------------------------------------ */
-  const defaultSave = { bestScore: 0, bestStreak: 0, muted: false, mode: 'voyage', showSum: true };
+  const defaultSave = {
+    bestScore: 0,
+    bestStreak: 0,
+    muted: false,
+    mode: 'voyage',
+    showSum: true,
+    level: 1
+  };
+  const LEVELS = [
+    { id: 1, name: 'DRIFT', range: '1 - 19', desc: 'GENTLE COUNT', startWave: 1, durationMult: 1.18 },
+    { id: 2, name: 'BAY', range: '10 - 99', desc: 'COUNT & ADD', startWave: 2, durationMult: 1.05 },
+    { id: 3, name: 'GLACIER', range: '100 - 399', desc: 'HUNDREDS + SUB', startWave: 3, durationMult: 0.96 },
+    { id: 4, name: 'SUMMIT', range: '1 - 999', desc: 'FULL + - ×', startWave: 5, durationMult: 0.88 }
+  ];
+  function getLevelConfig(id = state.level) {
+    return LEVELS.find((lvl) => lvl.id === id) || LEVELS[0];
+  }
   let save = { ...defaultSave };
 
   function loadSave() {
@@ -461,6 +477,7 @@
 
   let stars = [];
   let snowflakes = [];
+  let frostMotes = [];
   let iceFloes = [];
   let smokePuffs = [];
   let waterfallDrops = [];
@@ -593,17 +610,32 @@
 
     // Snowflakes (3 depth planes)
     snowflakes = [];
-    const flakeCount = Math.min(110, Math.round((vw * vh) / 2300));
+    const flakeCount = Math.min(130, Math.round((vw * vh) / 1950));
     for (let i = 0; i < flakeCount; i++) {
-      const layer = rand() < 0.55 ? 0 : rand() < 0.88 ? 1 : 2;
+      const layer = rand() < 0.52 ? 0 : rand() < 0.86 ? 1 : 2;
       snowflakes.push({
         x: rand() * vw,
         y: rand() * vh,
         layer,
-        speedY: 8 + layer * 9 + rand() * 6,
-        speedX: -4 - layer * 3 + rand() * 5,
+        speedY: 7 + layer * 8.5 + rand() * 5,
+        speedX: -3.5 - layer * 2.5 + rand() * 4.5,
         swayPhase: rand() * Math.PI * 2,
-        swayAmp: 3 + layer * 3
+        swayAmp: 3 + layer * 3.2
+      });
+    }
+
+    // Subtle floating diamond-dust frost motes for menu ambiance
+    frostMotes = [];
+    const moteCount = Math.min(34, Math.max(14, Math.round((vw * vh) / 7000)));
+    for (let i = 0; i < moteCount; i++) {
+      frostMotes.push({
+        x: rand() * vw,
+        y: rand() * vh,
+        phase: rand() * Math.PI * 2,
+        speed: 0.9 + rand() * 1.4,
+        driftX: (rand() - 0.5) * 4,
+        driftY: -2 - rand() * 3.5,
+        cross: rand() > 0.55
       });
     }
 
@@ -1132,10 +1164,11 @@
   }
 
   function renderSnow(time, dt) {
+    // 1. Parallax falling snowflakes
     for (let i = 0; i < snowflakes.length; i++) {
       const f = snowflakes[i];
       f.y += f.speedY * dt;
-      f.x += (f.speedX + Math.sin(time * 1.1 + f.swayPhase) * f.swayAmp) * dt;
+      f.x += (f.speedX + Math.sin(time * 1.05 + f.swayPhase) * f.swayAmp) * dt;
       if (f.y > vh + 2) {
         f.y = -2;
         f.x = Math.random() * vw;
@@ -1146,16 +1179,45 @@
       const fx = Math.round(f.x);
       const fy = Math.round(f.y);
       if (f.layer === 0) {
-        ctx.fillStyle = 'rgba(205, 232, 242, 0.45)';
+        ctx.fillStyle = 'rgba(205, 236, 248, 0.45)';
         ctx.fillRect(fx, fy, 1, 1);
       } else if (f.layer === 1) {
-        ctx.fillStyle = 'rgba(232, 248, 255, 0.78)';
+        ctx.fillStyle = 'rgba(232, 249, 255, 0.8)';
         ctx.fillRect(fx, fy, 1, 1);
       } else {
-        ctx.fillStyle = 'rgba(246, 253, 255, 0.92)';
+        ctx.fillStyle = 'rgba(246, 253, 255, 0.94)';
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
+
+    // 2. Subtle shimmering diamond-dust frost motes (extra delicate on menu)
+    const isMenu = state.screen === 'title' || state.screen === 'levels' || state.screen === 'instructions';
+    const moteBoost = isMenu ? 1.0 : 0.48;
+    for (let i = 0; i < frostMotes.length; i++) {
+      const m = frostMotes[i];
+      m.x += m.driftX * dt;
+      m.y += m.driftY * dt;
+      if (m.y < -4) {
+        m.y = vh + 4;
+        m.x = Math.random() * vw;
+      }
+      if (m.x < -4) m.x = vw + 4;
+      if (m.x > vw + 4) m.x = -4;
+
+      const tw = (Math.sin(time * m.speed + m.phase) + 1) * 0.5;
+      if (tw < 0.35) continue;
+      const mx = Math.round(m.x);
+      const my = Math.round(m.y);
+      ctx.globalAlpha = (tw - 0.35) * 1.15 * moteBoost;
+      ctx.fillStyle = tw > 0.78 ? '#ffffff' : '#b8f0ff';
+      ctx.fillRect(mx, my, 1, 1);
+      if (m.cross && tw > 0.72) {
+        ctx.fillStyle = '#9fe3fa';
+        ctx.fillRect(mx - 1, my, 3, 1);
+        ctx.fillRect(mx, my - 1, 1, 3);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /* ------------------------------------------------------------------------
@@ -1220,6 +1282,27 @@
         hi: '#c4f0fa',
         dark: '#0c1b2c',
         text: isHovered || active ? '#ffffff' : PALETTE.textMuted
+      },
+      icePrimary: {
+        bg: isHovered ? '#eefaff' : '#cfeefc',
+        border: isHovered ? '#ffffff' : '#7fd8f5',
+        hi: '#ffffff',
+        dark: '#1c5373',
+        text: '#0c2c47'
+      },
+      ice: {
+        bg: isHovered || active ? 'rgba(40, 92, 130, 0.94)' : 'rgba(18, 48, 76, 0.9)',
+        border: isHovered || active ? '#eafaff' : '#78cde8',
+        hi: '#f2fcff',
+        dark: '#0d2640',
+        text: isHovered || active ? '#ffffff' : '#dcf4fc'
+      },
+      iceOff: {
+        bg: isHovered ? 'rgba(72, 54, 78, 0.92)' : 'rgba(30, 36, 56, 0.9)',
+        border: isHovered ? '#ffd4db' : '#7b8ca8',
+        hi: '#e8f1fa',
+        dark: '#111a2b',
+        text: isHovered ? '#ffffff' : '#b8cee0'
       }
     };
     const sc = schemes[accent] || schemes.brass;
@@ -1236,8 +1319,23 @@
     ctx.fillStyle = sc.bg;
     ctx.fillRect(x + 2, y + pressY + 1, w - 4, h - 3);
 
+    // Optional soft frost highlight shine on primary icy buttons
+    if (btn.sheen) {
+      const sx = x + 3 + Math.round(((btn.sheen * (w + 26)) % (w + 26)) - 14);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 2, y + pressY + 1, w - 4, h - 3);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fillRect(sx, y + pressY + 1, 5, h - 3);
+      ctx.fillRect(sx + 6, y + pressY + 1, 2, h - 3);
+      ctx.restore();
+    }
+
     const textY = y + pressY + Math.floor((h - 7 * scale) / 2);
-    drawPixelText(ctx, label, x + w / 2, textY, sc.text, scale, 'center', 'rgba(0,0,0,0.5)');
+    const labelShadow = accent === 'icePrimary' ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
+    const textX = btn.textOffsetX ? x + w / 2 + btn.textOffsetX : x + w / 2;
+    drawPixelText(ctx, label, textX, textY, sc.text, scale, 'center', labelShadow);
   }
 
   function registerButton(id, x, y, w, h, label, onClick, opts = {}) {
@@ -1257,8 +1355,9 @@
      8. GAME STATE, ABACUS MODEL & PHYSICS
      ------------------------------------------------------------------------ */
   const state = {
-    screen: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
+    screen: 'title', // 'title' | 'levels' | 'instructions' | 'playing' | 'paused' | 'gameover'
     mode: save.mode || 'voyage',
+    level: save.level || 1,
     rods: [0, 0, 0], // Active counts (0..9) pushed to the RIGHT on each rod [100s, 10s, 1s]
     selectedRod: 2,
     beadPos: [
@@ -1359,7 +1458,8 @@
      ------------------------------------------------------------------------ */
   function generateTarget() {
     const solved = state.solved;
-    const wave = 1 + Math.floor(solved / 4);
+    const lvl = getLevelConfig(state.level);
+    const wave = lvl.startWave + Math.floor(solved / 4);
     state.wave = wave;
 
     let value = 1;
@@ -1430,10 +1530,10 @@
       }
     }
 
-    // Drift duration scales kindly with wave & expression complexity
+    // Drift duration scales kindly with wave, selected level & expression complexity
     const baseTime = expr.includes('+') || expr.includes('-') || expr.includes('×') ? 26 : 22;
-    const speedFactor = Math.min(0.45, (wave - 1) * 0.05);
-    const duration = Math.max(12, baseTime * (1 - speedFactor));
+    const speedFactor = Math.min(0.45, Math.max(0, wave - lvl.startWave) * 0.05);
+    const duration = Math.max(12, baseTime * lvl.durationMult * (1 - speedFactor));
 
     state.target = {
       expr,
@@ -1450,11 +1550,13 @@
     return min + Math.floor(Math.random() * (max - min + 1));
   }
 
-  function startGame(mode = state.mode) {
+  function startGame(mode = state.mode, levelId = state.level) {
     Sound.ensure();
     Sound.playButton();
     state.mode = mode;
+    state.level = levelId;
     save.mode = mode;
+    save.level = levelId;
     persistSave();
 
     state.screen = 'playing';
@@ -1463,7 +1565,7 @@
     state.streak = 0;
     state.maxStreak = 0;
     state.lives = 3;
-    state.wave = 1;
+    state.wave = getLevelConfig(levelId).startWave;
     state.rods = [0, 0, 0];
     state.selectedRod = 2;
     state.particles = [];
@@ -1985,79 +2087,313 @@
     }
   }
 
+  function drawSnowflakeCrest(cx, cy, r, color = '#f2fbff', glow = '#7ed9f5') {
+    const x = Math.round(cx);
+    const y = Math.round(cy);
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y, r * 2 + 1, 1);
+    ctx.fillRect(x, y - r, 1, r * 2 + 1);
+    const d = Math.max(2, Math.floor(r * 0.65));
+    for (let i = -d; i <= d; i++) {
+      ctx.fillRect(x + i, y + i, 1, 1);
+      ctx.fillRect(x + i, y - i, 1, 1);
+    }
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.fillRect(x - r, y - 1, 1, 3);
+    ctx.fillRect(x + r, y - 1, 1, 3);
+    ctx.fillRect(x - 1, y - r, 3, 1);
+    ctx.fillRect(x - 1, y + r, 3, 1);
+  }
+
+  function drawSnowCaps(x, y, w) {
+    ctx.fillStyle = '#f4fcff';
+    ctx.fillRect(x + 6, y - 2, 24, 3);
+    ctx.fillRect(x + 10, y - 3, 14, 1);
+    ctx.fillRect(x + w - 32, y - 2, 26, 3);
+    ctx.fillRect(x + w - 26, y - 3, 12, 1);
+    ctx.fillStyle = '#bfe8f7';
+    ctx.fillRect(x + 6, y, 24, 1);
+    ctx.fillRect(x + w - 32, y, 26, 1);
+  }
+
+  function drawIcyPanel(x, y, w, h, bg = 'rgba(11, 32, 56, 0.86)') {
+    drawPixelPanel(x, y, w, h, {
+      bg,
+      border: '#7bd2ee',
+      borderHi: '#f4fcff',
+      borderDark: '#1c4d6e',
+      shadow: true
+    });
+    // Crisp frosted inner corner glints
+    ctx.fillStyle = '#e8faff';
+    ctx.fillRect(x + 2, y + 2, 2, 2);
+    ctx.fillRect(x + w - 4, y + 2, 2, 2);
+    ctx.fillStyle = '#8ad8f2';
+    ctx.fillRect(x + 2, y + h - 4, 2, 2);
+    ctx.fillRect(x + w - 4, y + h - 4, 2, 2);
+  }
+
   function renderTitleOverlay(time) {
-    // Upper sky title lockup so the live fjord, aurora, cabin & abacus shine below!
-    const titleY = Math.round(vh * (isPortrait ? 0.14 : 0.12));
-    const titleScale = isPortrait ? 3 : 4;
-    const bob = Math.round(Math.sin(time * 2.2) * 1.5);
+    const compact = vh < 280;
+    // Soft frosty vignette so white & ice-blue menu pops against the aurora
+    ctx.fillStyle = 'rgba(8, 22, 42, 0.24)';
+    ctx.fillRect(0, 0, vw, vh);
 
-    // Subtle dark pixel glow behind title for crystal legibility against aurora
-    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + bob + 2, 'rgba(6, 14, 28, 0.65)', titleScale, 'center');
-    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + bob, '#eefcff', titleScale, 'center', '#133252');
+    const titleScale = isPortrait ? 3 : compact ? 3 : 4;
+    const bob = Math.round(Math.sin(time * 2.0) * 1.4);
+    const titleH = 7 * titleScale;
 
+    const cardW = isPortrait ? Math.min(vw - 24, 232) : compact ? 228 : 238;
+    const playH = compact ? 24 : 26;
+    const subBtnH = compact ? 18 : 20;
+    const gap = compact ? 5 : 6;
+    const lvl = getLevelConfig(state.level);
+    const cardH = (compact ? 12 : 14) + playH + gap + subBtnH + gap + subBtnH + gap + subBtnH + (compact ? 10 : 12);
+
+    const blockH = (compact ? 12 : 18) + titleH + (compact ? 14 : 20) + cardH;
+    const startY = Math.max(compact ? 10 : 18, Math.round((vh - blockH) / 2 - (isPortrait ? 8 : 4)));
+
+    // Snowflake crest + flanking ice lines above title
+    const crestY = startY + 5;
+    const lineW = isPortrait ? 36 : 56;
+    ctx.fillStyle = 'rgba(195, 240, 255, 0.65)';
+    ctx.fillRect(Math.round(vw / 2 - 12 - lineW), crestY, lineW, 1);
+    ctx.fillRect(Math.round(vw / 2 + 13), crestY, lineW, 1);
+    drawSnowflakeCrest(vw / 2, crestY, compact ? 4 : 5);
+
+    // Hero icy-white title
+    const titleY = startY + (compact ? 12 : 16) + bob;
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 3, 'rgba(5, 18, 36, 0.68)', titleScale, 'center');
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY + 1, '#3da0c9', titleScale, 'center');
+    drawPixelText(ctx, 'FJORD ABACUS', vw / 2, titleY, '#f6fdff', titleScale, 'center');
+
+    // Subtitle badge
+    const subY = titleY + titleH + (compact ? 5 : 7);
     drawPixelText(
       ctx,
-      'SLIDE RUNESTONES · MASTER THE NORDIC COUNT',
+      'ARCTIC COUNTING PUZZLE',
       vw / 2,
-      titleY + titleScale * 7 + 8,
-      PALETTE.textGold,
+      subY,
+      '#bfeefe',
       1,
       'center',
-      '#091628'
+      '#09213a'
     );
 
-    // Action buttons floating cleanly in the fjord channel above the abacus
-    const channelTop = layout.horizonY;
-    const channelH = layout.abacus.y - channelTop;
-    const btnY = Math.round(channelTop + Math.max(6, (channelH - 54) * 0.45));
-    const playW = isPortrait ? 116 : 112;
-    const playH = 26;
-    registerButton('play', vw / 2 - playW / 2, btnY, playW, playH, 'PLAY', () => {
-      startGame(state.mode);
-    }, { accent: 'emerald', scale: 2 });
+    // Frosted main menu card
+    const cx = Math.round((vw - cardW) / 2);
+    const cy = subY + (compact ? 11 : 14);
+    drawIcyPanel(cx, cy, cardW, cardH, 'rgba(12, 34, 58, 0.84)');
+    drawSnowCaps(cx, cy, cardW);
 
-    // Mode toggle pills directly beneath PLAY
-    const modeY = btnY + playH + 6;
-    const modeW = 74;
-    const modeH = 18;
-    registerButton('mode-voyage', vw / 2 - modeW - 3, modeY, modeW, modeH, 'VOYAGE', () => {
-      state.mode = 'voyage';
-      save.mode = 'voyage';
-      persistSave();
+    const bx = cx + 14;
+    const bw = cardW - 28;
+    let by = cy + (compact ? 10 : 12);
+
+    // 1. Primary PLAY Button with gentle ice sheen sweep
+    const sheenPhase = (time * 0.36) % 1.8;
+    registerButton('play', bx, by, bw, playH, 'PLAY', () => {
+      startGame(state.mode, state.level);
+    }, { accent: 'icePrimary', scale: 2, sheen: sheenPhase < 1 ? sheenPhase : 0 });
+
+    by += playH + gap;
+
+    // 2. LEVEL SELECT Button showing active level
+    registerButton(
+      'levels',
+      bx,
+      by,
+      bw,
+      subBtnH,
+      `LEVEL ${lvl.id}: ${lvl.name}`,
+      () => {
+        state.screen = 'levels';
+        Sound.playButton();
+      },
+      { accent: 'ice', scale: 1 }
+    );
+
+    by += subBtnH + gap;
+
+    // 3. INSTRUCTIONS Button
+    registerButton('instructions', bx, by, bw, subBtnH, 'INSTRUCTIONS', () => {
+      state.screen = 'instructions';
       Sound.playButton();
-    }, { accent: state.mode === 'voyage' ? 'brass' : 'slate', active: state.mode === 'voyage', scale: 1 });
+    }, { accent: 'ice', scale: 1 });
 
-    registerButton('mode-zen', vw / 2 + 3, modeY, modeW, modeH, 'ZEN', () => {
-      state.mode = 'zen';
-      save.mode = 'zen';
-      persistSave();
-      Sound.playButton();
-    }, { accent: state.mode === 'zen' ? 'brass' : 'slate', active: state.mode === 'zen', scale: 1 });
+    by += subBtnH + gap;
 
-    // Best score badge in top-left corner if present
-    if (save.bestScore > 0) {
-      const bestStr = `BEST ${save.bestScore}`;
-      const bw = measurePixelText(bestStr, 1) + 12;
-      drawPixelPanel(10, 10, bw, 18, {
-        bg: 'rgba(12, 25, 44, 0.85)',
-        border: PALETTE.brassMid,
-        borderHi: PALETTE.brassLight,
-        borderDark: PALETTE.brassDark,
-        shadow: false
-      });
-      drawPixelText(ctx, bestStr, 16, 15, PALETTE.textGold, 1, 'left', '#050c16');
+    // 4. SOUND ON/OFF Button
+    registerButton(
+      'sound-toggle',
+      bx,
+      by,
+      bw,
+      subBtnH,
+      save.muted ? 'SOUND: OFF' : 'SOUND: ON',
+      () => {
+        save.muted = !save.muted;
+        persistSave();
+        if (!save.muted) Sound.playButton();
+      },
+      { accent: save.muted ? 'iceOff' : 'ice', textOffsetX: 6, scale: 1 }
+    );
+
+    // Tiny mode toggle pill below menu card
+    const pillY = cy + cardH + 6;
+    if (pillY + 16 < vh) {
+      const mw = 68;
+      registerButton('mode-voyage', vw / 2 - mw - 3, pillY, mw, 16, 'VOYAGE', () => {
+        state.mode = 'voyage';
+        save.mode = 'voyage';
+        persistSave();
+        Sound.playButton();
+      }, { accent: state.mode === 'voyage' ? 'icePrimary' : 'ice', scale: 1 });
+      registerButton('mode-zen', vw / 2 + 3, pillY, mw, 16, 'ZEN', () => {
+        state.mode = 'zen';
+        save.mode = 'zen';
+        persistSave();
+        Sound.playButton();
+      }, { accent: state.mode === 'zen' ? 'icePrimary' : 'ice', scale: 1 });
     }
 
-    // Mute toggle top-right
-    registerButton('mute', vw - 34, 10, 24, 18, save.muted ? 'X' : 'S', () => {
-      save.muted = !save.muted;
-      persistSave();
-      if (!save.muted) Sound.playButton();
-    }, { accent: save.muted ? 'coral' : 'slate', scale: 1 });
+    // Best score frosty badge top-left
+    if (save.bestScore > 0) {
+      const bestStr = `BEST ${save.bestScore}`;
+      const bestW = measurePixelText(bestStr, 1) + 12;
+      drawIcyPanel(10, 10, bestW, 18, 'rgba(12, 34, 58, 0.84)');
+      drawPixelText(ctx, bestStr, 16, 15, '#f2fcff', 1, 'left', '#071a30');
+    }
+  }
+
+  function renderLevelSelectOverlay() {
+    ctx.fillStyle = 'rgba(7, 20, 38, 0.56)';
+    ctx.fillRect(0, 0, vw, vh);
+
+    const compact = vh < 280;
+    const cardW = Math.min(vw - 20, 268);
+    const cardH = compact ? 186 : 210;
+    const cx = Math.round((vw - cardW) / 2);
+    const cy = Math.round((vh - cardH) / 2);
+
+    drawIcyPanel(cx, cy, cardW, cardH, 'rgba(11, 32, 56, 0.94)');
+    drawSnowCaps(cx, cy, cardW);
+    drawPixelText(ctx, 'SELECT LEVEL', vw / 2, cy + 12, '#f6fdff', 2, 'center', '#1c5373');
+
+    const rowH = compact ? 24 : 27;
+    const rowGap = compact ? 4 : 5;
+    let ry = cy + (compact ? 32 : 36);
+    const rx = cx + 14;
+    const rw = cardW - 28;
+
+    LEVELS.forEach((lvl) => {
+      const selected = state.level === lvl.id;
+      const label = `${lvl.id}. ${lvl.name} (${lvl.range})`;
+      registerButton(`lvl-${lvl.id}`, rx, ry, rw, rowH, label, () => {
+        state.level = lvl.id;
+        save.level = lvl.id;
+        persistSave();
+        Sound.playClack(Math.min(2, lvl.id - 1), 1);
+      }, { accent: selected ? 'icePrimary' : 'ice', active: selected, scale: 1 });
+      if (selected) {
+        drawSnowflakeCrest(rx + 9, ry + Math.round(rowH / 2), 2, '#0c2c47', '#4cb4d9');
+        drawSnowflakeCrest(rx + rw - 10, ry + Math.round(rowH / 2), 2, '#0c2c47', '#4cb4d9');
+      }
+      ry += rowH + rowGap;
+    });
+
+    // Selected level descriptor
+    const activeLvl = getLevelConfig(state.level);
+    drawPixelText(
+      ctx,
+      `${activeLvl.desc} · MODE: ${state.mode.toUpperCase()}`,
+      vw / 2,
+      ry + 2,
+      '#a8e6fa',
+      1,
+      'center',
+      '#081d33'
+    );
+
+    const btnY = cy + cardH - (compact ? 27 : 29);
+    const bw = Math.floor((cardW - 34) / 2);
+    registerButton('lvl-play', cx + 14, btnY, bw, 20, 'PLAY LEVEL', () => {
+      startGame(state.mode, state.level);
+    }, { accent: 'icePrimary', scale: 1 });
+    registerButton('lvl-back', cx + 20 + bw, btnY, bw, 20, 'BACK', () => {
+      state.screen = 'title';
+      Sound.playButton();
+    }, { accent: 'ice', scale: 1 });
+  }
+
+  function renderInstructionsOverlay() {
+    ctx.fillStyle = 'rgba(7, 20, 38, 0.56)';
+    ctx.fillRect(0, 0, vw, vh);
+
+    const compact = vh < 280;
+    const cardW = Math.min(vw - 20, 276);
+    const cardH = compact ? 186 : 210;
+    const cx = Math.round((vw - cardW) / 2);
+    const cy = Math.round((vh - cardH) / 2);
+
+    drawIcyPanel(cx, cy, cardW, cardH, 'rgba(11, 32, 56, 0.94)');
+    drawSnowCaps(cx, cy, cardW);
+    drawPixelText(ctx, 'INSTRUCTIONS', vw / 2, cy + 12, '#f6fdff', 2, 'center', '#1c5373');
+
+    // Place-value bead color legend
+    const legY = cy + (compact ? 34 : 38);
+    const items = [
+      { label: '100', col: ROD_META[0].mid, hi: ROD_META[0].light },
+      { label: '10', col: ROD_META[1].mid, hi: ROD_META[1].light },
+      { label: '1', col: ROD_META[2].mid, hi: ROD_META[2].light }
+    ];
+    const spacing = Math.floor((cardW - 36) / 3);
+    items.forEach((it, idx) => {
+      const ix = cx + 22 + idx * spacing;
+      ctx.fillStyle = it.col;
+      ctx.fillRect(ix, legY, 12, 9);
+      ctx.fillStyle = it.hi;
+      ctx.fillRect(ix + 1, legY + 1, 10, 2);
+      drawPixelText(ctx, `= ${it.label}`, ix + 16, legY + 1, '#eafaff', 1, 'left');
+    });
+
+    // Clear crisp rules
+    const lines = [
+      'CLICK OR DRAG BEADS RIGHT',
+      'TO ADD TO YOUR COUNT.',
+      'MATCH THE FLOATING RUNE',
+      'NUMBER BEFORE IT DRIFTS.',
+      'AUTO-SEALS OR PRESS SPACE.',
+      'KEYS: ARROWS · R RESET',
+      'HIDE SUM = 1.5X BONUS!',
+      'M: SOUND · P: PAUSE'
+    ];
+    const lineStart = legY + (compact ? 18 : 22);
+    const lineStep = compact ? 11 : 13;
+    lines.forEach((line, i) => {
+      drawPixelText(
+        ctx,
+        line,
+        vw / 2,
+        lineStart + i * lineStep,
+        i === 6 ? '#ffe89a' : '#d8f4fc',
+        1,
+        'center',
+        '#071b30'
+      );
+    });
+
+    const btnY = cy + cardH - (compact ? 26 : 29);
+    const bw = 96;
+    registerButton('inst-back', vw / 2 - bw / 2, btnY, bw, 20, 'BACK', () => {
+      state.screen = 'title';
+      Sound.playButton();
+    }, { accent: 'icePrimary', scale: 1 });
   }
 
   function renderModal(title, stats, primaryBtn, secondaryBtn) {
-    ctx.fillStyle = 'rgba(6, 14, 28, 0.62)';
+    ctx.fillStyle = 'rgba(6, 18, 36, 0.62)';
     ctx.fillRect(0, 0, vw, vh);
 
     const cardW = Math.min(vw - 24, 224);
@@ -2065,39 +2401,34 @@
     const cx = Math.round((vw - cardW) / 2);
     const cy = Math.round((vh - cardH) / 2);
 
-    drawPixelPanel(cx, cy, cardW, cardH, {
-      bg: '#102238',
-      border: PALETTE.brassLight,
-      borderHi: PALETTE.brassHi,
-      borderDark: PALETTE.brassDark,
-      shadow: true
-    });
+    drawIcyPanel(cx, cy, cardW, cardH, 'rgba(11, 32, 56, 0.94)');
+    drawSnowCaps(cx, cy, cardW);
 
-    drawPixelText(ctx, title, vw / 2, cy + 12, PALETTE.textGold, 2, 'center', '#06101c');
+    drawPixelText(ctx, title, vw / 2, cy + 12, '#f6fdff', 2, 'center', '#1c5373');
 
     stats.forEach(([label, val], idx) => {
       const ry = cy + 38 + idx * 14;
-      drawPixelText(ctx, label, cx + 18, ry, PALETTE.textMuted, 1, 'left');
-      drawPixelText(ctx, val, cx + cardW - 18, ry, PALETTE.textMain, 1, 'right');
+      drawPixelText(ctx, label, cx + 18, ry, '#9ed8eb', 1, 'left');
+      drawPixelText(ctx, val, cx + cardW - 18, ry, '#f4fcff', 1, 'right');
     });
 
     const btnY = cy + cardH - 30;
     const bw = Math.floor((cardW - 34) / 2);
     registerButton(primaryBtn.id, cx + 14, btnY, bw, 20, primaryBtn.label, primaryBtn.onClick, {
-      accent: 'emerald',
+      accent: 'icePrimary',
       scale: 1
     });
     registerButton(secondaryBtn.id, cx + 20 + bw, btnY, bw, 20, secondaryBtn.label, secondaryBtn.onClick, {
-      accent: 'slate',
+      accent: 'ice',
       scale: 1
     });
   }
 
-  function renderMuteGlyph(btn) {
-    // Draw a crisp tiny pixel speaker icon inside the mute button
-    const cx = Math.round(btn.x + btn.w / 2);
+  function renderMuteGlyph(btn, leftOffset = null) {
+    // Draw a crisp tiny pixel speaker icon inside the mute/sound button
+    const cx = leftOffset !== null ? Math.round(btn.x + leftOffset) : Math.round(btn.x + btn.w / 2);
     const cy = Math.round(btn.y + btn.h / 2);
-    ctx.fillStyle = '#eaf7fb';
+    ctx.fillStyle = '#f2fcff';
     ctx.fillRect(cx - 5, cy - 2, 2, 4);
     ctx.fillRect(cx - 3, cy - 3, 2, 6);
     ctx.fillRect(cx - 1, cy - 4, 1, 8);
@@ -2109,7 +2440,7 @@
       ctx.fillRect(cx + 2, cy + 1, 1, 1);
       ctx.fillRect(cx + 4, cy + 1, 1, 1);
     } else {
-      ctx.fillStyle = '#7cf5d8';
+      ctx.fillStyle = '#8ef0ff';
       ctx.fillRect(cx + 2, cy - 2, 1, 4);
       ctx.fillRect(cx + 4, cy - 3, 1, 6);
     }
@@ -2288,7 +2619,15 @@
       return;
     }
 
-    if (state.screen === 'playing' || state.screen === 'title') {
+    if (state.screen === 'title' || state.screen === 'levels' || state.screen === 'instructions') {
+      const hit = state.screen === 'title' ? findBeadAt(x, y) : null;
+      if (hit && hit.bead >= 0) {
+        // Ignore background abacus clicks while menu overlay is open
+        return;
+      }
+    }
+
+    if (state.screen === 'playing') {
       const hit = findBeadAt(x, y);
       if (hit && hit.bead >= 0) {
         const isActive = hit.bead >= BEADS_PER_ROD - state.rods[hit.rod];
@@ -2323,7 +2662,7 @@
 
     const btn = findButtonAt(x, y);
     hoveredButtonId = btn ? btn.id : null;
-    const hitBead = (state.screen === 'playing' || state.screen === 'title') ? findBeadAt(x, y) : null;
+    const hitBead = state.screen === 'playing' ? findBeadAt(x, y) : null;
     canvas.classList.toggle('is-pointer', Boolean(btn || (hitBead && hitBead.bead >= 0)));
   }
 
@@ -2360,13 +2699,43 @@
     }
 
     if (state.screen === 'title') {
-      if (e.key === 'Enter' || e.key === ' ') startGame(state.mode);
+      if (e.key === 'Enter' || e.key === ' ') startGame(state.mode, state.level);
+      else if (e.key === 'l' || e.key === 'L') {
+        state.screen = 'levels';
+        Sound.playButton();
+      } else if (e.key === 'i' || e.key === 'I') {
+        state.screen = 'instructions';
+        Sound.playButton();
+      }
+      return;
+    }
+
+    if (state.screen === 'levels') {
+      if (e.key === 'Escape' || e.key === 'Backspace') {
+        state.screen = 'title';
+        Sound.playButton();
+      } else if (['1', '2', '3', '4'].includes(e.key)) {
+        state.level = Number(e.key);
+        save.level = state.level;
+        persistSave();
+        Sound.playClack(Math.min(2, state.level - 1), 1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        startGame(state.mode, state.level);
+      }
+      return;
+    }
+
+    if (state.screen === 'instructions') {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'Enter' || e.key === ' ') {
+        state.screen = 'title';
+        Sound.playButton();
+      }
       return;
     }
 
     if (state.screen === 'gameover') {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') {
-        startGame(state.mode);
+        startGame(state.mode, state.level);
       }
       return;
     }
@@ -2463,6 +2832,10 @@
 
     if (state.screen === 'title') {
       renderTitleOverlay(time);
+    } else if (state.screen === 'levels') {
+      renderLevelSelectOverlay();
+    } else if (state.screen === 'instructions') {
+      renderInstructionsOverlay();
     } else if (state.screen === 'playing') {
       renderHUD();
     } else if (state.screen === 'paused') {
@@ -2472,7 +2845,7 @@
         [
           ['SCORE', String(state.score)],
           ['SOLVED', String(state.solved)],
-          ['MODE', state.mode.toUpperCase()]
+          ['LEVEL', getLevelConfig(state.level).name]
         ],
         {
           id: 'resume',
@@ -2484,7 +2857,7 @@
         },
         {
           id: 'title',
-          label: 'TITLE',
+          label: 'MENU',
           onClick: () => {
             state.screen = 'title';
             Sound.playButton();
@@ -2503,11 +2876,11 @@
         {
           id: 'retry',
           label: 'PLAY AGAIN',
-          onClick: () => startGame(state.mode)
+          onClick: () => startGame(state.mode, state.level)
         },
         {
           id: 'title',
-          label: 'TITLE',
+          label: 'MENU',
           onClick: () => {
             state.screen = 'title';
             Sound.playButton();
@@ -2522,6 +2895,9 @@
       if (btn.id === 'mute') {
         drawPixelButton({ ...btn, label: '' }, hoveredButtonId === btn.id);
         renderMuteGlyph(btn);
+      } else if (btn.id === 'sound-toggle') {
+        drawPixelButton(btn, hoveredButtonId === btn.id);
+        renderMuteGlyph(btn, Math.round(btn.w / 2 - 34));
       } else {
         drawPixelButton(btn, hoveredButtonId === btn.id);
       }
@@ -2539,7 +2915,8 @@
      ------------------------------------------------------------------------ */
   function init() {
     loadSave();
-    state.mode = save.mode || 'voyage';
+    state.mode = save.mode === 'zen' ? 'zen' : 'voyage';
+    state.level = Math.max(1, Math.min(LEVELS.length, Number(save.level) || 1));
     resizeCanvas();
     snapBeadsImmediate();
 
